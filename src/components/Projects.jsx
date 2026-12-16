@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { AnimatePresence, m as motion } from 'framer-motion'
 import { projects } from '../data/site'
-import ProjectModal from './ProjectModal'
 
 const siteUrl = (project) => `${import.meta.env.BASE_URL}${project.liveUrl}`
 const preview = (project, device) => `${import.meta.env.BASE_URL}previews/${project.slug}-${device}.webp`
@@ -53,11 +52,9 @@ function Collage({ project }) {
 }
 
 // A plain list of the five sites. Hovering a row fans out a collage of that
-// site beside the list; clicking opens it live in the modal.
+// site beside the list; clicking a row goes straight to the live site.
 export default function Projects() {
-  const [openSlug, setOpenSlug] = useState(null)
   const [peekSlug, setPeekSlug] = useState(null)
-  const activeProject = projects.items.find((p) => p.slug === openSlug) ?? null
   const peek = projects.items.find((p) => p.slug === peekSlug) ?? null
 
   return (
@@ -72,14 +69,20 @@ export default function Projects() {
           <ul onMouseLeave={() => setPeekSlug(null)}>
             {projects.items.map((project) => (
               <li className="made__item" key={project.slug} style={{ '--project-accent': project.accent, '--stage': project.stage }}>
-                <button
-                  type="button"
+                <a
                   className={`made__row${peekSlug === project.slug ? ' is-peeking' : ''}`}
+                  href={siteUrl(project)}
                   onMouseEnter={() => setPeekSlug(project.slug)}
                   onFocus={() => setPeekSlug(project.slug)}
-                  onClick={() => setOpenSlug(project.slug)}
-                  aria-haspopup="dialog"
-                  aria-label={`Preview ${project.title} live`}
+                  onClick={(e) => {
+                    // On touch screens wide enough to show the collage, the
+                    // first tap shows it and the second tap opens the site.
+                    const touch = window.matchMedia('(hover: none) and (min-width: 1025px)').matches
+                    if (touch && peekSlug !== project.slug) {
+                      e.preventDefault()
+                      setPeekSlug(project.slug)
+                    }
+                  }}
                 >
                   <span className="made__thumb" aria-hidden="true">
                     <img src={preview(project, 'phone')} alt="" width="390" height="844" loading="lazy" decoding="async" />
@@ -88,7 +91,7 @@ export default function Projects() {
                     <b>{project.title}</b>
                     <span>{project.short}</span>
                   </span>
-                </button>
+                </a>
                 <a className="made__out" href={siteUrl(project)} target="_blank" rel="noreferrer" aria-label={`${projects.visitCta}: ${project.title}`}>
                   ↗
                 </a>
@@ -117,12 +120,6 @@ export default function Projects() {
           </AnimatePresence>
         </div>
       </div>
-
-      <AnimatePresence>
-        {activeProject && (
-          <ProjectModal project={activeProject} url={siteUrl(activeProject)} onClose={() => setOpenSlug(null)} />
-        )}
-      </AnimatePresence>
     </section>
   )
 }

@@ -6,7 +6,7 @@ import Radio from './Radio'
 const desk = (name) => `${import.meta.env.BASE_URL}desk/${name}.webp`
 
 // The objects that move when the desk is messed up.
-const MOVABLE = ['sheet', 'notebook', 'page', 'lamp', 'pen', 'lighter', 'player', 'sticky', 'camera', 'plant']
+const MOVABLE = ['sheet', 'notebook', 'page', 'lamp', 'pen', 'lighter', 'hourglass', 'keys', 'player', 'sticky', 'camera', 'plant']
 
 const ICONS = {
   mess: 'M7 9h9v6a4 4 0 0 1-4 4h-1a4 4 0 0 1-4-4V9Zm9 1.5h1.5a2 2 0 0 1 0 4H16M9.5 4.5c-.6.8.6 1.6 0 2.4M12.5 4.5c-.6.8.6 1.6 0 2.4',
@@ -113,6 +113,9 @@ export default function Hero() {
   const [lampOn, setLampOn] = useState(true)
   const [lit, setLit] = useState(false)
   const [flash, setFlash] = useState(0)
+  const [flipped, setFlipped] = useState(false)
+  const [pour, setPour] = useState(0)
+  const [jingle, setJingle] = useState(0)
   const [sketchRef, clearSketch] = useSketch(mode === 'draw')
 
   const pick = (id) => {
@@ -191,6 +194,24 @@ export default function Hero() {
           {lit && <span className="desk__flame" aria-hidden="true" />}
           <img src={desk('lighter')} alt="" draggable="false" />
         </button>
+
+        {/* Flips over on click; a stream of sand pours through the neck for a while. */}
+        <button
+          type="button"
+          className="desk__item desk__hourglass"
+          style={moved('hourglass')}
+          aria-label="Flip the hourglass"
+          onClick={() => {
+            play('flip')
+            setFlipped((v) => !v)
+            setPour((n) => n + 1)
+          }}
+        >
+          <span className={`desk__hourglass-body${flipped ? ' is-flipped' : ''}`}>
+            <img src={desk('hourglass')} alt="" draggable="false" />
+            {pour > 0 && <i className="desk__sand" key={pour} aria-hidden="true" />}
+          </span>
+        </button>
       </div>
 
       {/* Right: the radio and its tag, the sticky note, the camera and the plant. */}
@@ -219,6 +240,20 @@ export default function Hero() {
 
         <button type="button" className="desk__item desk__plant" style={moved('plant')} aria-label="Chamomile in a pot" onClick={() => play('paper')}>
           <img src={desk('plant')} alt="" draggable="false" />
+        </button>
+
+        {/* Swings from its ring and jingles on click. */}
+        <button
+          type="button"
+          className="desk__item desk__keys"
+          style={moved('keys')}
+          aria-label="Jingle the keys"
+          onClick={() => {
+            play('jingle')
+            setJingle((n) => n + 1)
+          }}
+        >
+          <img src={desk('keys')} alt="" draggable="false" key={jingle} className={jingle ? 'is-jingling' : undefined} />
         </button>
       </div>
 

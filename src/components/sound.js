@@ -95,6 +95,20 @@ const SOUNDS = {
     burst(ac, { type: 'bandpass', freq: 1400, sweepTo: 4200, q: 0.5, dur: 0.6, gain: 0.16 })
     burst(ac, { at: 0.25, type: 'bandpass', freq: 3600, sweepTo: 900, q: 0.6, dur: 0.45, gain: 0.12 })
   },
+  // Keys on a ring: a few bright metal clinks, slightly out of step.
+  jingle: (ac) => {
+    ;[0, 0.05, 0.11, 0.18, 0.27].forEach((at, i) => {
+      const f = 2600 + i * 420 + Math.random() * 300
+      tone(ac, { at, freq: f, to: f * 0.97, dur: 0.12, gain: 0.05, type: 'triangle' })
+      burst(ac, { at, type: 'highpass', freq: 5000, dur: 0.02, gain: 0.08 })
+    })
+  },
+  // An hourglass turned over: a wooden knock, then the hiss of falling sand.
+  flip: (ac) => {
+    tone(ac, { at: 0.38, freq: 220, to: 120, dur: 0.07, gain: 0.25 })
+    burst(ac, { at: 0.38, freq: 1200, q: 2, dur: 0.04, gain: 0.18 })
+    burst(ac, { at: 0.5, type: 'bandpass', freq: 5200, q: 0.8, dur: 0.6, gain: 0.03 })
+  },
   // A light object tapped on the desk.
   tap: (ac) => {
     tone(ac, { freq: 320, to: 160, dur: 0.05, gain: 0.2 })

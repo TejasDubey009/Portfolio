@@ -60,7 +60,6 @@ export const aboutNote = {
   paragraphs: [
     "I'm a brand builder and rapid MVP architect who turns ambitious ideas into products people remember, in weeks rather than months.",
     'My work sits where brand strategy, software engineering and AI meet: identity systems, production React builds, and LLM agents wired into real workflows.',
-    'Right now I am an AI and full-stack engineer at iCodejr Academy, shipping a 23-agent Claude marketing system, AI classrooms and in-browser robotics.',
     'I build to make founders smile ☺.',
   ],
   links: [
