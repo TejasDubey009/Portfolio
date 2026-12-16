@@ -158,7 +158,7 @@ const PEAK = [3, 4, 11] // April, May, December
 const MONSOON = [5, 6, 7] // June – August
 
 /** Rate for one room on one night, rounded to the nearest ₹100. */
-export function nightlyRate(room, date) {
+function nightlyRate(room, date) {
   const d = new Date(date)
   const weekend = d.getDay() === 5 || d.getDay() === 6 ? 1.18 : 1
   const season = PEAK.includes(d.getMonth()) ? 1.15 : MONSOON.includes(d.getMonth()) ? 0.88 : 1
@@ -166,7 +166,7 @@ export function nightlyRate(room, date) {
 }
 
 /** Derived from the date itself, so the calendar reads the same on every visit. */
-export const roomFree = (roomId, date) => hash01(`${roomId}|${toKey(date)}`) > 0.22
+const roomFree = (roomId, date) => hash01(`${roomId}|${toKey(date)}`) > 0.22
 
 export function nightState(date) {
   const free = rooms.filter((room) => roomFree(room.id, date))

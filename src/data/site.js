@@ -4,32 +4,12 @@ const cdn = 'https://framerusercontent.com/images'
 
 export const images = {
   profile: `${cdn}/qoOl321A37QIZfbMzYlvcGJWC1g.png?scale-down-to=1024`,
-  clients: [
-    `${cdn}/um3bxT2WVFF4kr6enjXB8pntPlo.svg`,
-    `${cdn}/lWoxjUfzID4I2CJ2EAGpp1BxXk.svg`,
-    `${cdn}/LtSGTHttO0ZpuCVLNu4mPIpOuk.svg`,
-  ],
   shapes: {
-    orangePyramid: `${cdn}/0f09LEy6qZK1Y9gL9T6AG622ZZ8.png?width=1024&height=1024`,
-    purpleSphere: `${cdn}/m3YA9HpmQG8c9ThSe5XusCzYw.png?width=1024&height=1024`,
-    blueCylinder: `${cdn}/lZLqIoLGAjMHHOlhOwugYSASrjc.png?width=1024&height=1024`,
-    turquoiseStar: `${cdn}/l1KkpEI9tJzqQPgJDNKytRuxgeI.png?width=1024&height=1024`,
-    limeObject: `${cdn}/LUkmo3gFVQOfp5kvltA05Mc6K4.png?width=1024&height=1024`,
     yellowCube: `${cdn}/jaVohrUAKzleX6rjxEEOPrqeysw.png?width=1024&height=1024`,
-    purpleCube: `${cdn}/53osOsH2OP7bAyFNQKbXOVwk.png?width=1024&height=1024`,
-    bluePyramid: `${cdn}/en9G6oaN8j6IT8H0gpgIS69gXg4.png?scale-down-to=1024`,
-    turquoiseCube: `${cdn}/tLJlDufDxfRWX3e1UyLWQODdOaw.png?width=1024&height=1024`,
     redPyramid: `${cdn}/nSf6ya4FcQ5iCpFIBAboozmlgzA.png?scale-down-to=512`,
     blueCube: `${cdn}/fbDdTEyddMlUKyioryX3T3M3I.png?scale-down-to=512`,
     greenCylinder: `${cdn}/un1NlasO4xdJ3ogUjNzC5U3NsU.png?scale-down-to=512`,
     orangeSphere: `${cdn}/gshDWTLuPfNPn8ZUFpq49jhvIPk.png?scale-down-to=512`,
-    purpleCircle: `${cdn}/2YMs3TUoFSk6OAJu3tquJSjY.png?scale-down-to=512`,
-    yellowHeart: `${cdn}/eiTxkfpr6msnt5xKhves6aFLlTw.png?scale-down-to=512`,
-    orangeStar: `${cdn}/YnQwe4Efg37DiOr8IRYEfPzKE.png?scale-down-to=512`,
-    blueGem: `${cdn}/snuvetWlg8kNNuH4rBY2aSQch5c.png?scale-down-to=512`,
-    limeCube: `${cdn}/3YQ5k1hZdNkPRgquxbSfEunCE.png?scale-down-to=512`,
-    yellowPill: `${cdn}/5PoEhJTKleU3AaFM5T9aYtiqo.png?scale-down-to=512`,
-    pinkGem: `${cdn}/7Xrs4S6qdC6EyvyrM1EGw533im4.png?scale-down-to=512`,
   },
 }
 
@@ -37,200 +17,93 @@ export const nav = {
   links: [
     { label: 'Home', href: '#home' },
     { label: 'About', href: '#about' },
-    { label: 'Services', href: '#services' },
     { label: 'Expertise', href: '#expertise' },
-    { label: 'Stack', href: '#stack' },
     { label: 'Projects', href: '#projects' },
     { label: 'Contact', href: '#contact' },
   ],
 }
 
 export const hero = {
-  marquee: 'TEJASWI DUBEY',
-  greeting: 'Brand Builder & ',
-  name: 'Rapid MVP Architect',
-  suffix: ' for High-Growth Startups.',
-  roles: [
-    'Fastest 0-to-1 MVP Builder',
-    'Brand Building & Identity',
-    'AI Engineering & LLM Agents',
-    'Interactive 3D & WebGL',
-    'Cross-Industry AI Strategist',
+  name: 'Tejaswi Dubey',
+  title: 'Brand Builder',
+  subtitle: 'Design & Code',
+  lede: 'shipping brands and production MVPs for high-growth startups, from the first sketch to launch day.',
+  tools: [
+    { id: 'mess', label: 'Messy desk' },
+    { id: 'tidy', label: 'Cleaned-up mode' },
+    { id: 'draw', label: 'Draw on the desk' },
   ],
-  badge: '✦ SCROLL DOWN ✦ AND KNOW ME BETTER',
-  clients: '50+ MVPs Shipped • 21-Day Avg Launch • 60 FPS',
-  cta: { label: "Let's Build Something Extraordinary", href: '#contact' },
+  // The radio's stations. Files live in public/radio/ (Pixabay Content License,
+  // free to use, no attribution needed). The dial cycles through them.
+  stations: [
+    { freq: '91.1', name: 'Lo-fi', title: 'Lofi Polaroids', artist: 'FASSounds', src: '/radio/lofi-polaroids.mp3' },
+    { freq: '94.3', name: 'Chill', title: 'Lofi Chill', artist: 'danyvin', src: '/radio/lofi-chill.mp3' },
+    { freq: '98.7', name: 'Jazz', title: 'Elegant Swing', artist: 'andriih', src: '/radio/swing-jazz.mp3' },
+  ],
+  // Optional link to your own playlist (YouTube Music or Spotify); null hides it.
+  playlist: null,
+  sticky: ['ideas → launch', 'in 21 days ✦'],
 }
 
+// "Currently cooking": what is on the stove right now.
+export const cooking = {
+  heading: 'Currently cooking',
+  intro: 'Building something cool at',
+  name: 'iCodejr Academy',
+  text: 'On-device AI classrooms for young coders, with ESP32 robotics and a C++ toolchain that runs in the browser.',
+  outro: 'Stay tuned for the launch. 🚀',
+}
+
+// The About block that closes the page, and the line of links under it.
+export const aboutNote = {
+  heading: 'About',
+  paragraphs: [
+    "I'm a brand builder and rapid MVP architect who turns ambitious ideas into products people remember, in weeks rather than months.",
+    'My work sits where brand strategy, software engineering and AI meet: identity systems, production React builds, and LLM agents wired into real workflows.',
+    'Right now I am an AI and full-stack engineer at iCodejr Academy, shipping a 23-agent Claude marketing system, AI classrooms and in-browser robotics.',
+    'I build to make founders smile ☺.',
+  ],
+  links: [
+    { label: 'LinkedIn', href: 'https://www.linkedin.com/in/tejaswi-dubey-b4a992227/' },
+    { label: 'X (Twitter)', href: 'https://x.com/TejaswiDubey01' },
+    { label: 'Resume', href: '/resume.pdf' },
+    { label: 'E-mail: mailmeontejaswi@gmail.com', href: 'mailto:mailmeontejaswi@gmail.com' },
+  ],
+}
+
+// The linocut stamps down both screen edges; each shows its note when clicked.
+// shape: square | frame | diamond. icon: one of the drawings in DoodleRails.jsx.
+export const doodles = [
+  { icon: 'ta', shape: 'square', label: 'Tejaswi' },
+  { icon: 'chai', shape: 'frame', label: 'Runs on cutting chai' },
+  { icon: 'window', shape: 'square', label: 'Lives in the browser' },
+  { icon: 'marigold', shape: 'square', label: 'Marigold mornings' },
+  { icon: 'rocket', shape: 'diamond', label: 'Ships in 21 days' },
+  { icon: 'kite', shape: 'diamond', label: 'Kite season' },
+  { icon: 'moon', shape: 'square', label: 'Late-night builds' },
+  { icon: 'lotus', shape: 'frame', label: 'Calm under deadlines' },
+]
+
 export const about = {
-  heading: 'About Me',
+  heading: 'About',
   paragraphs: [
     "I don't just build websites — I build brands and launch production MVPs people remember. My work sits at the intersection of Brand Strategy, Software Engineering, and Artificial Intelligence.",
     'As a trusted partner for founders and enterprises, I transform ambitious ideas into market-ready digital products in weeks, not months. Every interface is designed to captivate users while maintaining lightning-fast performance.',
     'Engineered for 60 FPS interaction performance, accessibility, GPU acceleration, and edge-delivered AI integration across any industry.',
   ],
+  cv: { label: 'View Resume', href: '/resume.pdf' },
 }
 
 export const experience = {
   heading: 'Experience',
   items: [
     {
-      role: 'AI Engineer',
-      company: 'iCodeJR',
-      period: '2024 - Present',
+      role: 'AI & Full-Stack Software Engineer',
+      company: 'iCodejr Academy',
+      period: '2026 - Present',
       description:
-        'Employed as an AI Engineer, building AI-native digital experiences, LLM-powered learning tools, interactive web applications, and scalable component systems.',
+        'Shipping a 23-agent Claude marketing system on Google Cloud, iCodejr Studio with on-device AI classrooms, ESP32 robotics with an in-browser WebAssembly C++ toolchain, and core operations.',
       shape: 'yellowCube',
-    },
-  ],
-}
-
-export const mvpSprint = {
-  heading: 'Fastest 0-to-1 MVP Sprint',
-  subheading: 'From napkin idea to investor-ready AI product in 21 days',
-  timeline: [
-    {
-      week: 'Week 01',
-      title: 'Brand & Product Strategy',
-      badge: 'Days 1-7',
-      deliverables: [
-        'Brand Identity & Visual System',
-        'UX Architecture & Key User Flows',
-        'Tokenized Figma Design System',
-        'Technical Specs & Stack Selection',
-      ],
-      shape: 'yellowCube',
-    },
-    {
-      week: 'Week 02',
-      title: 'AI & Core Engineering',
-      badge: 'Days 8-14',
-      deliverables: [
-        'Production React / Next.js Architecture',
-        'Database Schema & API Pipelines',
-        'LLM, RAG & Multi-Agent Integration',
-        'Core Feature Interactive Prototyping',
-      ],
-      shape: 'redPyramid',
-    },
-    {
-      week: 'Week 03',
-      title: 'Polish, Motion & Launch',
-      badge: 'Days 15-21',
-      deliverables: [
-        '60 FPS Micro-animations & Motion',
-        'Edge Hosting & Cloud Deployment',
-        'SEO, WCAG Accessibility & Analytics',
-        'Investor-Ready Pitch & Live Product',
-      ],
-      shape: 'turquoiseCube',
-    },
-  ],
-}
-
-export const brandBuilding = {
-  heading: 'Brand Architecture & Systems',
-  subheading: 'Building memorable digital brands designed for market distinction and scaling',
-  pillars: [
-    {
-      title: 'Visual Identity & Assets',
-      description:
-        'Distinctive logo marks, typography hierarchies, color palettes, and custom 3D brand shapes that make your product instantly recognizable.',
-      items: ['Logo Mark System', 'Color & Type Tokens', 'Custom 3D Rendered Assets', 'Brand Guidelines'],
-      icon: '✦',
-    },
-    {
-      title: 'Scalable UI Design Systems',
-      description:
-        'Tokenized design component libraries in Figma and React that empower your engineering team to build new features 5x faster with complete consistency.',
-      items: ['Figma Token Library', 'React UI Components', 'Accessibility Standards', 'Design System Docs'],
-      icon: '❖',
-    },
-    {
-      title: 'Interactive Storytelling',
-      description:
-        'Converting visitors into loyal users with compelling micro-copy, cinematic motion intros, interactive product demos, and frictionless onboarding.',
-      items: ['Frictionless Onboarding', 'Cinematic WebGL Intros', 'Conversion Copywriting', 'Interactive Demos'],
-      icon: '★',
-    },
-  ],
-}
-
-export const stack = {
-  heading: 'Tech Stack',
-  hint: 'Hover or tap a card to see how I use it.',
-  cards: [
-    {
-      name: 'React & Next.js',
-      logo: 'react',
-      description:
-        'Frontend Architecture, React 19, Next.js App Router, Server Components, and scalable UI systems built for high performance.',
-    },
-    {
-      name: 'TypeScript & Tooling',
-      logo: 'typescript',
-      description:
-        'Strict type safety, custom generic types, Vite build optimization, modern linting, and robust software architecture.',
-    },
-    {
-      name: 'AI & LLM Systems',
-      logo: 'chatgpt',
-      description:
-        'LLM Integration, Autonomous AI Agents, RAG vector pipelines, MCP protocol, structured outputs, and prompt engineering.',
-    },
-    {
-      name: 'Three.js & WebGL',
-      logo: 'threejs',
-      description:
-        'Interactive 3D experiences, GLSL shaders, WebGPU acceleration, post-processing, and physics-driven interactive graphics.',
-    },
-    {
-      name: 'Tailwind & Modern CSS',
-      logo: 'tailwind',
-      description:
-        'Design system engineering, utility-first styling, CSS custom properties, responsive layout design, and dark mode thematic systems.',
-    },
-    {
-      name: 'Node.js & Python APIs',
-      logo: 'nodejs',
-      description:
-        'High-performance backend API design, asynchronous microservices, streaming endpoints, and edge serverless architecture.',
-    },
-    {
-      name: 'PostgreSQL & Supabase',
-      logo: 'supabase',
-      description:
-        'Relational data modeling, vector embeddings, real-time database subscriptions, Auth security rules, and Cloud Data Connect.',
-    },
-    {
-      name: 'Docker & Cloud Edge',
-      logo: 'docker',
-      description:
-        'Containerization, Vercel edge functions, Cloudflare routing, automated CI/CD pipelines, and global edge delivery.',
-    },
-    {
-      name: 'Figma & Design Systems',
-      logo: 'figma',
-      description:
-        'User research, wireframing, component tokenization, rapid prototyping, and pixel-perfect UI design systems.',
-    },
-    {
-      name: 'HTML5 & Accessibility',
-      logo: 'html',
-      description:
-        'Semantic markup, WCAG 2.1 compliance, ARIA attributes, keyboard navigation, and Core Web Vitals performance optimization.',
-    },
-    {
-      name: 'Framer Motion & GSAP',
-      logo: 'framer',
-      description:
-        'Fluid micro-animations, scroll-driven motion, layout transitions, and GPU-accelerated 60 FPS interaction design.',
-    },
-    {
-      name: 'Git & CI/CD Pipelines',
-      logo: 'git',
-      description:
-        'Version control workflows, GitHub Actions, automated testing, zero-downtime releases, and collaborative code pipelines.',
     },
   ],
 }
@@ -281,7 +154,9 @@ export const expertise = {
 // so `liveUrl` is a path inside the portfolio rather than an external link.
 // Card art lives in public/previews/<slug>-desktop.webp and -phone.webp.
 export const projects = {
-  heading: 'Featured Projects',
+  heading: 'Recently made',
+  glyph: '▶',
+  hint: 'Hover a project to peek inside. Click to try it live.',
   intro:
     'Five concept sites for five kinds of business, each designed and built from an empty file. None of them is a mock-up: open one and book the table, reserve the room, plan the trip.',
   cardCta: 'Preview live',
@@ -291,6 +166,7 @@ export const projects = {
   items: [
     {
       slug: 'marigold',
+      short: 'Menu, table booking and a pickup tray',
       industry: 'Restaurant & café',
       title: 'Marigold Canteen',
       tagline:
@@ -314,6 +190,7 @@ export const projects = {
     },
     {
       slug: 'kurinji',
+      short: 'Booking engine with nightly rates',
       industry: 'Hotel & homestay',
       title: 'Kurinji House',
       tagline:
@@ -337,6 +214,7 @@ export const projects = {
     },
     {
       slug: 'stillwater',
+      short: 'Treatment booking and an apothecary shop',
       industry: 'Spa & boutique',
       title: 'Stillwater',
       tagline:
@@ -360,6 +238,7 @@ export const projects = {
     },
     {
       slug: 'ninefold',
+      short: 'A 3D viewing room for a gallery',
       industry: 'Art gallery',
       title: 'Ninefold',
       tagline:
@@ -383,6 +262,7 @@ export const projects = {
     },
     {
       slug: 'bonjour-pondy',
+      short: 'Day-by-day trip planner with a live map',
       industry: 'Travel & trip planning',
       title: 'Bonjour Pondy',
       tagline:
@@ -402,26 +282,72 @@ export const projects = {
         type: ['Changa One', 'Instrument Sans'],
         palette: ['#ffd400', '#0a66ff', '#1d1d1b', '#e0106f', '#fff7d6'],
       },
-      build: ['React 19', 'Itinerary engine', 'SVG map with a viewBox camera', 'CSS 3D tilt', 'Print stylesheet', 'localStorage'],
+      build: ['React 19', 'Itinerary engine', 'Leaflet satellite map', 'CSS 3D tilt', 'Print stylesheet', 'localStorage'],
+    },
+  ],
+}
+
+// "Other work": where else to find me. Cards after the projects.
+export const elsewhere = {
+  heading: 'Other work',
+  glyph: '⁕',
+  items: [
+    {
+      title: 'LinkedIn',
+      meta: 'Career · case notes',
+      text: 'Where the longer write-ups live: what shipped, how long it took, and what I learned.',
+      href: 'https://www.linkedin.com/in/tejaswi-dubey-b4a992227/',
+      mark: 'in',
+      color: '#0a66c2',
+    },
+    {
+      title: 'X (Twitter)',
+      meta: 'Building in public',
+      text: 'Work in progress, small experiments and the occasional thread on AI products.',
+      href: 'https://x.com/TejaswiDubey01',
+      mark: '𝕏',
+      color: '#111111',
+    },
+    {
+      title: 'Book a call',
+      meta: 'Calendly · 30 min',
+      text: 'Have an idea that needs to exist in three weeks? Grab a slot and bring the napkin sketch.',
+      href: 'https://calendly.com/mailmeontejaswi/30min',
+      mark: '☎',
+      color: '#ff6a3d',
+    },
+    {
+      title: 'Resume',
+      meta: 'PDF · one page',
+      text: 'Experience, stack and selected launches on one page.',
+      href: '/resume.pdf',
+      mark: 'CV',
+      color: '#4f7d5c',
     },
   ],
 }
 
 export const footer = {
-  // The contact block that opens the footer; the hero's button lands here.
-  contact: {
-    heading: "Let's Build Something Extraordinary",
-    links: [
-      { label: 'Book a Call', href: 'https://calendly.com/mailmeontejaswi/30min' },
-      { label: 'mailmeontejaswi@gmail.com', href: 'mailto:mailmeontejaswi@gmail.com' },
+  // The card that opens the footer; the hero's button lands here.
+  deal: {
+    heading: "What's my deal?",
+    text: [
+      'I build brands and production MVPs for founders who would rather launch than wait.',
+      'Strategy, design and engineering in one pair of hands, so nothing gets lost in a hand-off.',
     ],
+    email: 'mailmeontejaswi@gmail.com',
+    lookingHeading: 'What I look for',
+    looking: ['Founders who want to ship fast', 'Brands with a story worth telling', 'AI products people actually use'],
+    cta: { label: "let's chat!", href: 'https://calendly.com/mailmeontejaswi/30min' },
+    rocket: 'click to launch',
   },
+  ticker: ['Idea → brand → MVP → launch', 'Currently booking sprints', 'Design and code, one pair of hands', 'Ships in 21 days', 'Built with care'],
   columns: [
     {
       heading: 'Capabilities',
       links: [
-        { label: 'Rapid MVP Sprint', href: '#mvp-sprint' },
-        { label: 'Brand Building', href: '#branding' },
+        { label: 'Rapid MVP Sprint', href: '#expertise' },
+        { label: 'Brand Building', href: '#expertise' },
         { label: 'AI Engineering', href: '#expertise' },
         { label: 'Creative 3D Dev', href: '#expertise' },
       ],
@@ -431,7 +357,7 @@ export const footer = {
       links: [
         { label: 'Home', href: '#home' },
         { label: 'About', href: '#about' },
-        { label: 'Tech Stack', href: '#stack' },
+        { label: 'Elsewhere', href: '#elsewhere' },
         { label: 'Projects', href: '#projects' },
       ],
     },
@@ -440,6 +366,7 @@ export const footer = {
       links: [
         { label: 'X (Twitter)', href: 'https://x.com/TejaswiDubey01' },
         { label: 'LinkedIn', href: 'https://www.linkedin.com/in/tejaswi-dubey-b4a992227/' },
+        { label: 'Resume (PDF)', href: '/resume.pdf' },
       ],
     },
   ],

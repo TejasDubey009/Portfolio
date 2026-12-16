@@ -7,27 +7,20 @@
      louvered French shutters, wrought-iron balconies, turned teak pillars
    ------------------------------------------------------------------------- */
 
-const CX = 720
-const CY = 2400
-const R = 2040
-const TOP = CY - R // y = 360 at the crest of the ocean arc
-
 export const ink = '#1e242b'
 export const white = '#ffffff'
 export const cream = '#fffcf2'
-export const ochre = '#e5ba45'
-export const ochreDark = '#c99c26'
+const ochre = '#e5ba45'
 export const terracotta = '#c84b2c'
-export const terracottaDark = '#8e2e16'
-export const frenchTeal = '#246b5a'
-export const frenchTealDark = '#15483c'
-export const rosePink = '#e6988f'
+const frenchTeal = '#246b5a'
+const frenchTealDark = '#15483c'
+const rosePink = '#e6988f'
 export const gold = '#f5b000'
 export const pink = '#ff5fa2'
 export const teal = '#0b9c9c'
 export const leaf = '#1e6f42'
-export const leafLight = '#2ea85c'
-export const leafDark = '#124727'
+const leafLight = '#2ea85c'
+const leafDark = '#124727'
 
 /* =========================================================================
    1. French Colonial Villa (White Town Hotel Particulier)
@@ -182,165 +175,6 @@ export const FrenchMansion = ({ wall = ochre, shutters = frenchTeal, width = 138
         />
       ))}
     </g>
-  </g>
-)
-
-/* =========================================================================
-   2. Traditional Tamil Heritage Illam (Vysial / Chettiar Street)
-   Features sloping Mangalore terracotta tiled roof, carved teak wooden rafters,
-   stone thinnai plinth veranda, turned teak pillars, and brass-studded door.
-   ========================================================================= */
-export const TamilIllam = ({ width = 126, height = 98 }) => (
-  <g>
-    {/* Ground shadow */}
-    <ellipse cx="0" cy="0" rx={width * 0.54} ry="4" fill="rgba(20, 25, 30, 0.2)" />
-
-    {/* Sloping Mangalore Terracotta Tile Roof */}
-    <path
-      d={`M ${-width / 2 - 14} -52 L ${-width / 2 + 10} ${-height} L ${width / 2 - 10} ${-height} L ${width / 2 + 14} -52 Z`}
-      fill={terracotta}
-      stroke={ink}
-      strokeWidth="1.3"
-    />
-    {/* Overlapping Clay Tile Grooves with authentic ridge shadows */}
-    {Array.from({ length: 16 }).map((_, ti) => {
-      const topX = -width / 2 + 14 + ti * 6.2
-      const botX = -width / 2 - 11 + ti * 9.6
-      return (
-        <g key={ti}>
-          <line x1={topX} y1={-height} x2={botX} y2="-52" stroke={terracottaDark} strokeWidth="1.6" />
-          <line x1={topX + 0.8} y1={-height} x2={botX + 0.8} y2="-52" stroke="#e07255" strokeWidth="0.8" opacity="0.7" />
-        </g>
-      )
-    })}
-
-    {/* Clay Ridge Cresting Tiles along the Roof Peak */}
-    <rect x={-width / 2 + 8} y={-height - 4} width={width - 16} height="5" rx="1.5" fill="#e05834" stroke={ink} strokeWidth="1" />
-    {Array.from({ length: 14 }).map((_, ri) => (
-      <circle key={ri} cx={-width / 2 + 12 + ri * 7.5} cy={-height - 2} r="2" fill="#ba3f1d" />
-    ))}
-
-    {/* Carved Exposed Wooden Rafter Tails under the Eaves */}
-    <rect x={-width / 2 - 16} y="-52" width={width + 32} height="5.5" fill="#4a2e1b" stroke={ink} strokeWidth="1" />
-    {Array.from({ length: 18 }).map((_, ri) => (
-      <rect key={ri} x={-width / 2 - 14 + ri * 8.6} y="-52" width="3" height="5.5" fill="#2a180c" />
-    ))}
-
-    {/* Main Wall beneath the Veranda */}
-    <rect x={-width / 2} y="-52" width={width} height="40" fill="#f6efe4" stroke={ink} strokeWidth="1" />
-
-    {/* Raised Stone Thinnai Veranda Plinth */}
-    <rect x={-width / 2 - 4} y="-14" width={width + 8} height="14" fill="#dcd1c2" stroke={ink} strokeWidth="1" />
-    {/* Thinnai Smooth Stone Bench Top */}
-    <rect x={-width / 2 - 6} y="-16" width={width + 12} height="4" fill="#756d63" stroke={ink} strokeWidth="0.8" />
-
-    {/* Turned Teak Wooden Pillars (Thoon) with Carved Bracket Capitals */}
-    {[-48, -24, 0, 24, 48].map((cx) => (
-      <g key={`thoon-${cx}`}>
-        {/* Stone base */}
-        <rect x={cx - 4.5} y="-15" width="9" height="3" fill="#524d45" stroke={ink} strokeWidth="0.7" />
-        {/* Turned teak column shaft */}
-        <rect x={cx - 3} y="-48" width="6" height="33" fill="#4d2f19" stroke={ink} strokeWidth="0.8" />
-        <ellipse cx={cx} cy="-36" rx="4" ry="1.4" fill="#6d4425" stroke={ink} strokeWidth="0.6" />
-        <ellipse cx={cx} cy="-24" rx="4" ry="1.4" fill="#6d4425" stroke={ink} strokeWidth="0.6" />
-        {/* Carved bracket capital */}
-        <path d={`M${cx - 7} -48 L${cx + 7} -48 L${cx + 4} -44 L${cx - 4} -44 Z`} fill="#36200f" stroke={ink} strokeWidth="0.8" />
-        <rect x={cx - 8} y="-51" width="16" height="3" fill="#2a180c" stroke={ink} strokeWidth="0.8" />
-      </g>
-    ))}
-
-    {/* Burma Teak Double Doors with Brass Studs */}
-    <g>
-      <rect x="-16" y="-48" width="32" height="34" fill="#301c0f" stroke={ink} strokeWidth="1.2" />
-      <path d="M-18 -48 L18 -48 L15 -44 L-15 -44 Z" fill="#ffd54f" stroke={ink} strokeWidth="0.8" />
-      {/* Left Leaf */}
-      <rect x="-14" y="-46" width="13" height="31" fill="#4d2f19" stroke={ink} strokeWidth="0.8" />
-      {/* Right Leaf */}
-      <rect x="1" y="-46" width="13" height="31" fill="#4d2f19" stroke={ink} strokeWidth="0.8" />
-      {/* Carved Panels */}
-      <rect x="-12" y="-43" width="9" height="11" fill="#382110" stroke={ink} strokeWidth="0.5" />
-      <rect x="-12" y="-28" width="9" height="11" fill="#382110" stroke={ink} strokeWidth="0.5" />
-      <rect x="3" y="-43" width="9" height="11" fill="#382110" stroke={ink} strokeWidth="0.5" />
-      <rect x="3" y="-28" width="9" height="11" fill="#382110" stroke={ink} strokeWidth="0.5" />
-      {/* Brass Doorknobs & Studs */}
-      <circle cx="-2" cy="-30" r="1.5" fill="#ffd700" stroke={ink} strokeWidth="0.5" />
-      <circle cx="2" cy="-30" r="1.5" fill="#ffd700" stroke={ink} strokeWidth="0.5" />
-      {[-40, -34, -22, -16].map((sy) => (
-        <g key={sy}>
-          <circle cx="-8" cy={sy} r="0.8" fill="#ffd700" />
-          <circle cx="8" cy={sy} r="0.8" fill="#ffd700" />
-        </g>
-      ))}
-    </g>
-
-    {/* Potted Banana Palm on the Veranda */}
-    <g transform="translate(-46 -15)">
-      <path d="M-6 0 L6 0 L4.5 -9 L-4.5 -9 Z" fill="#d4af37" stroke={ink} strokeWidth="0.8" />
-      {/* Broad Tropical Leaves with Center Vein */}
-      <path d="M0 -9 Q -14 -22 -18 -18 Q -10 -14 0 -9" fill="#2d6a3f" stroke={ink} strokeWidth="0.7" />
-      <line x1="0" y1="-9" x2="-16" y2="-17" stroke="#1b4d2c" strokeWidth="0.6" />
-      <path d="M0 -9 Q 14 -24 20 -20 Q 12 -14 0 -9" fill="#388e3c" stroke={ink} strokeWidth="0.7" />
-      <line x1="0" y1="-9" x2="18" y2="-19" stroke="#1b4d2c" strokeWidth="0.6" />
-      <path d="M0 -9 Q -4 -30 2 -32 Q 4 -22 0 -9" fill="#4caf50" stroke={ink} strokeWidth="0.7" />
-      <line x1="0" y1="-9" x2="1" y2="-30" stroke="#1b4d2c" strokeWidth="0.6" />
-    </g>
-  </g>
-)
-
-/* =========================================================================
-   3. Old French Lighthouse (1836 Promenade)
-   Features round tapering stone masonry tower, terracotta banding course,
-   corbel modillions supporting the gallery, wrought-iron railing, and glass lantern.
-   ========================================================================= */
-export const OldLighthouse = () => (
-  <g>
-    {/* Ground shadow */}
-    <ellipse cx="0" cy="0" rx="30" ry="4.5" fill="rgba(20, 25, 30, 0.2)" />
-
-    {/* Stepped Ashlar Stone Plinth Courses */}
-    <rect x="-24" y="-12" width="48" height="12" fill="#ded7ca" stroke={ink} strokeWidth="1.2" />
-    <rect x="-21" y="-22" width="42" height="10" fill="#eae4d8" stroke={ink} strokeWidth="1" />
-    {/* Arched Entry Doorway */}
-    <path d="M-6 -2 A6 6 0 0 1 6 -2 L6 0 L-6 0 Z" fill="#222" stroke={ink} strokeWidth="0.8" />
-
-    {/* Round Masonry Tower (Tapering) */}
-    <path d="M-19 -22 L-13 -152 L13 -152 L19 -22 Z" fill="#fffdf7" stroke={ink} strokeWidth="1.3" />
-
-    {/* Terracotta Banding Course */}
-    <path d="M-17 -62 L-15.5 -86 L15.5 -86 L17 -62 Z" fill={terracotta} stroke={ink} strokeWidth="1" />
-
-    {/* Slit Windows */}
-    {[-42, -108, -132].map((wy) => (
-      <rect key={wy} x="-2.5" y={wy} width="5" height="12" rx="1.5" fill="#1b2420" stroke={ink} strokeWidth="0.9" />
-    ))}
-
-    {/* Stone Cornice Corbel Ring supporting Gallery */}
-    <rect x="-16" y="-156" width="32" height="4" fill="#ded7ca" stroke={ink} strokeWidth="1" />
-    <rect x="-19" y="-163" width="38" height="7" fill="#eae4d8" stroke={ink} strokeWidth="1.1" />
-    {/* Corbel brackets */}
-    {[-14, -7, 0, 7, 14].map((bx) => (
-      <polygon key={bx} points={`${bx - 2},-156 ${bx + 2},-156 ${bx},-152`} fill="#7d7465" stroke={ink} strokeWidth="0.6" />
-    ))}
-
-    {/* Wrought Iron Catwalk Gallery Railing */}
-    <rect x="-18" y="-174" width="36" height="11" fill="none" stroke={ink} strokeWidth="1.3" />
-    {[-14, -8, -2, 4, 10, 14].map((rx) => (
-      <line key={rx} x1={rx} y1="-174" x2={rx} y2="-163" stroke={ink} strokeWidth="1" />
-    ))}
-
-    {/* Cylindrical Glass Lantern Room */}
-    <rect x="-12" y="-192" width="24" height="20" fill="#fff9c4" stroke={ink} strokeWidth="1.3" />
-    <line x1="-4" y1="-192" x2="-4" y2="-172" stroke={ink} strokeWidth="1" />
-    <line x1="4" y1="-192" x2="4" y2="-172" stroke={ink} strokeWidth="1" />
-
-    {/* Glowing Beacon Lamp */}
-    <circle cx="0" cy="-182" r="7" fill="#ffd54f" opacity="0.8" />
-    <circle cx="0" cy="-182" r="3.5" fill="#ffffff" stroke={ink} strokeWidth="0.6" />
-
-    {/* Copper Cupola & Weather Vane */}
-    <path d="M-13 -192 Q0 -214 13 -192 Z" fill={terracotta} stroke={ink} strokeWidth="1.2" />
-    <circle cx="0" cy="-214" r="2.2" fill="#ffd700" stroke={ink} strokeWidth="0.6" />
-    <line x1="0" y1="-214" x2="0" y2="-226" stroke={ink} strokeWidth="1.2" />
   </g>
 )
 
@@ -500,78 +334,6 @@ export const Palm = ({ h = 135, lean = 8 }) => {
 }
 
 /* =========================================================================
-   6. Samanea Rain Tree (Shady White Town Canopy with Silk Blossoms)
-   Features twisting boughs, layered foliage composed of detailed overlapping
-   leaf clusters, and delicate silk tree flower powder-puffs.
-   ========================================================================= */
-export const RainTree = ({ h = 110 }) => (
-  <g>
-    {/* Ground shadow */}
-    <ellipse cx="0" cy="0" rx="38" ry="5" fill="rgba(20, 25, 30, 0.2)" />
-
-    {/* Sculpted Mature Hardwood Trunk & Primary Boughs */}
-    <path
-      d={`M -7 0 Q -4 ${-h * 0.35} 0 ${-h * 0.62} Q 4 ${-h * 0.35} 7 0 Z`}
-      fill="#4a301a"
-      stroke={ink}
-      strokeWidth="1.2"
-    />
-    <path
-      d={`M 0 ${-h * 0.62} Q -16 ${-h * 0.78} -32 ${-h * 0.9} M 0 ${-h * 0.62} Q 16 ${-h * 0.78} 32 ${-h * 0.9} M 0 ${-h * 0.62} L 0 ${-h * 0.88}`}
-      fill="none"
-      stroke="#4a301a"
-      strokeWidth="5"
-      strokeLinecap="round"
-    />
-    <path
-      d={`M 0 ${-h * 0.62} Q -16 ${-h * 0.78} -32 ${-h * 0.9} M 0 ${-h * 0.62} Q 16 ${-h * 0.78} 32 ${-h * 0.9} M 0 ${-h * 0.62} L 0 ${-h * 0.88}`}
-      fill="none"
-      stroke={ink}
-      strokeWidth="1.2"
-      strokeLinecap="round"
-    />
-
-    {/* Layered Leaf Clouds with Outline Definition */}
-    <ellipse cx="-28" cy={-h * 0.92} rx="34" ry="22" fill={leafDark} stroke={ink} strokeWidth="1.2" />
-    <ellipse cx="28" cy={-h * 0.92} rx="34" ry="22" fill={leaf} stroke={ink} strokeWidth="1.2" />
-    <ellipse cx="0" cy={-h * 1.04} rx="44" ry="26" fill="#2d8a54" stroke={ink} strokeWidth="1.2" />
-    <ellipse cx="-12" cy={-h * 1.1} rx="30" ry="18" fill="#38a363" stroke={ink} strokeWidth="1.1" />
-    <ellipse cx="14" cy={-h * 1.08} rx="26" ry="16" fill="#48be74" stroke={ink} strokeWidth="1.1" />
-
-    {/* Clusters of Detailed Individual Leaves on Canopy */}
-    {[
-      { x: -32, y: -h * 0.88, rot: 15 },
-      { x: -18, y: -h * 1.02, rot: -20 },
-      { x: 4, y: -h * 1.18, rot: 10 },
-      { x: 26, y: -h * 1.04, rot: 30 },
-      { x: 34, y: -h * 0.88, rot: -15 },
-      { x: -8, y: -h * 0.96, rot: 5 },
-    ].map((cl, ci) => (
-      <g key={ci} transform={`translate(${cl.x} ${cl.y}) rotate(${cl.rot})`}>
-        <circle cx="-4" cy="-2" r="3" fill="#247545" stroke={ink} strokeWidth="0.5" />
-        <circle cx="0" cy="-4" r="3.2" fill="#329658" stroke={ink} strokeWidth="0.5" />
-        <circle cx="4" cy="-2" r="3" fill="#42b069" stroke={ink} strokeWidth="0.5" />
-        <circle cx="0" cy="0" r="2.8" fill="#1b5a34" stroke={ink} strokeWidth="0.5" />
-      </g>
-    ))}
-
-    {/* Silk-Tree Blossom Sprays (Delicate Pink Powder-puffs) */}
-    {[
-      { x: -22, y: -h * 0.95, r: 4.5 },
-      { x: 18, y: -h * 0.9, r: 4.8 },
-      { x: -4, y: -h * 1.12, r: 5 },
-      { x: 14, y: -h * 1.15, r: 4.2 },
-      { x: -16, y: -h * 1.2, r: 3.8 },
-    ].map((fl, fi) => (
-      <g key={fi}>
-        <circle cx={fl.x} cy={fl.y} r={fl.r} fill="#e91e63" stroke={ink} strokeWidth="0.6" />
-        <circle cx={fl.x + 1} cy={fl.y - 1} r={fl.r * 0.55} fill="#ff80ab" />
-      </g>
-    ))}
-  </g>
-)
-
-/* =========================================================================
    7. Traditional Catamaran Sailboat on the Azure Horizon
    ========================================================================= */
 export const Boat = () => (
@@ -616,67 +378,3 @@ export const Shopfront = ({ wall = pink, stripe = terracotta, bloom = '#e0106f' 
     <circle cx="0" cy="-68" r="8" fill={bloom} />
   </g>
 )
-
-/* =========================================================================
-   Hero Skyline Scene Composition
-   Curated, balanced rhythm of 6 iconic Pondicherry subjects across the gentle
-   horizon curve, with generous breathing room and zero clutter.
-   ========================================================================= */
-const scene = [
-  { a: -16.0, el: <RainTree h={108} />, s: 0.95 },
-  { a: -10.5, el: <OldLighthouse />, s: 0.98 },
-  { a: -4.8, el: <FrenchMansion wall={ochre} shutters={frenchTeal} />, s: 1.0 },
-  { a: 0.8, el: <Palm h={142} lean={6} />, s: 1.0 },
-  { a: 6.2, el: <TamilIllam width={124} height={96} />, s: 0.96 },
-  { a: 11.6, el: <Pavilion />, s: 0.98 },
-  { a: 16.5, el: <Palm h={120} lean={-7} />, s: 0.94 },
-]
-
-export default function Skyline({ className }) {
-  return (
-    <svg className={className} viewBox="0 0 1440 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      {/* Handcrafted Architectural Landmarks */}
-      {scene.map(({ a, el, s = 1 }, i) => (
-        <g key={i} transform={`rotate(${a} ${CX} ${CY}) translate(${CX} ${TOP + 2}) scale(${s})`}>
-          <g className="rise" style={{ animationDelay: `${120 + i * 50}ms` }}>
-            {el}
-          </g>
-        </g>
-      ))}
-
-      {/* Gentle Azure Ocean Arc */}
-      <circle cx={CX} cy={CY} r={R} fill="#0a58ca" />
-
-      {/* Catamaran Sailboats Bobbing on the Ocean */}
-      {[
-        { a: -8.0, d: 68 },
-        { a: 8.5, d: 76 },
-      ].map(({ a, d }) => (
-        <g key={a} transform={`rotate(${a} ${CX} ${CY}) translate(${CX} ${TOP + d})`}>
-          <g className="bob" style={{ animationDelay: `${Math.round(a * -320)}ms` }}>
-            <Boat />
-          </g>
-        </g>
-      ))}
-
-      {/* Elegant Ocean Ripple Waves */}
-      {[
-        { a: -13.5, d: 46, w: 72 },
-        { a: -2.0, d: 110, w: 88 },
-        { a: 4.5, d: 38, w: 64 },
-        { a: 14.0, d: 62, w: 76 },
-      ].map(({ a, d, w }) => (
-        <path
-          key={a}
-          transform={`rotate(${a} ${CX} ${CY}) translate(${CX - w / 2} ${TOP + d})`}
-          d={`M0 0 q${w / 8} -7 ${w / 4} 0 t${w / 4} 0 t${w / 4} 0 t${w / 4} 0`}
-          fill="none"
-          stroke={white}
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          opacity="0.65"
-        />
-      ))}
-    </svg>
-  )
-}

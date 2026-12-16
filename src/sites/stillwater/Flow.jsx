@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, m as motion } from 'framer-motion'
 import {
   addDays,
   calendarLink,
   formatDate,
+  friendlyTime,
   inr,
   isSameDay,
   makeReference,
   startOfDay,
+  toClock,
 } from '../shared/dates'
 import { useDialog } from '../shared/hooks'
-import { brand, friendlyDuration, friendlyTime, slotsFor, therapists } from './data'
+import { brand, friendlyDuration, slotsFor, therapists } from './data'
 
 const STEPS = ['Therapist', 'Time', 'Details']
 const emptyForm = { name: '', email: '', phone: '', notes: '', first: false }
@@ -135,7 +137,7 @@ export default function Flow({ open, visit, onClose, onDone }) {
                   <dt>When</dt>
                   <dd>
                     {formatDate(booking.start, { weekday: 'long', day: 'numeric', month: 'long' })},{' '}
-                    {friendlyTime(`${booking.start.getHours()}:${String(booking.start.getMinutes()).padStart(2, '0')}`)}
+                    {friendlyTime(toClock(booking.start.getHours() * 60 + booking.start.getMinutes()))}
                   </dd>
                 </div>
                 <div>

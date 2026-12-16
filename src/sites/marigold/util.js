@@ -1,26 +1,5 @@
-import { addDays, hash01, startOfDay, toKey } from '../shared/dates'
+import { addDays, friendlyTime, hash01, startOfDay, toClock, toKey, toMinutes } from '../shared/dates'
 import { brand, hours, sittings } from './data'
-
-export const toMinutes = (hhmm) => {
-  const [h, m] = hhmm.split(':').map(Number)
-  return h * 60 + m
-}
-
-export const toClock = (minutes) => {
-  const h = Math.floor(minutes / 60) % 24
-  const m = minutes % 60
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
-}
-
-/** "19:30" → "7:30 pm" */
-export function friendlyTime(hhmm) {
-  const total = toMinutes(hhmm)
-  const h = Math.floor(total / 60)
-  const m = total % 60
-  const suffix = h >= 12 ? 'pm' : 'am'
-  const hour = h % 12 === 0 ? 12 : h % 12
-  return `${hour}${m ? `:${String(m).padStart(2, '0')}` : ''} ${suffix}`
-}
 
 // hours[] starts on Monday; Date#getDay starts on Sunday.
 export const hoursFor = (date) => hours[(new Date(date).getDay() + 6) % 7]

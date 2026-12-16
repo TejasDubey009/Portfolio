@@ -1,7 +1,7 @@
 // Small date helpers shared by the booking flows. Everything works on local
 // midnight so "tonight" means the visitor's tonight, wherever they are.
 
-export const DAY_MS = 86_400_000
+const DAY_MS = 86_400_000
 
 export function startOfDay(date = new Date()) {
   const d = new Date(date)
@@ -40,6 +40,28 @@ export function toKey(date) {
 export function fromKey(key) {
   const [y, m, d] = key.split('-').map(Number)
   return new Date(y, m - 1, d)
+}
+
+/** "19:30" → minutes since midnight. */
+export const toMinutes = (hhmm) => {
+  const [h, m] = hhmm.split(':').map(Number)
+  return h * 60 + m
+}
+
+export const toClock = (minutes) => {
+  const h = Math.floor(minutes / 60) % 24
+  const m = minutes % 60
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+/** "19:30" → "7:30 pm" */
+export function friendlyTime(hhmm) {
+  const total = toMinutes(hhmm)
+  const h = Math.floor(total / 60)
+  const m = total % 60
+  const suffix = h >= 12 ? 'pm' : 'am'
+  const hour = h % 12 === 0 ? 12 : h % 12
+  return `${hour}${m ? `:${String(m).padStart(2, '0')}` : ''} ${suffix}`
 }
 
 export const formatDate = (date, options = { weekday: 'short', day: 'numeric', month: 'short' }) =>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, m as motion } from 'framer-motion'
 import PortfolioBadge from '../shared/PortfolioBadge'
 import { Photo } from '../shared/img'
 import { inr } from '../shared/dates'
@@ -329,7 +329,6 @@ function Planner({ prefs, days, dayIndex, onDay, onPrefs, onShuffle, onUpdateDay
   const [activeUid, setActiveUid] = useState(null)
   const [adding, setAdding] = useState(false)
   const [message, flash] = useFlash()
-  const rowRefs = useRef({})
 
   const day = days[dayIndex]
   const timetable = useMemo(() => (day ? schedule(day) : null), [day])
@@ -348,11 +347,6 @@ function Planner({ prefs, days, dayIndex, onDay, onPrefs, onShuffle, onUpdateDay
     [timetable],
   )
   const offMap = mapStops.filter((s) => s.kind === 'place' && !onMap(s.point)).map((s) => s.name)
-
-  const pick = (uid) => {
-    setActiveUid(uid)
-    rowRefs.current[uid]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }
 
   const copy = async () => {
     try {
@@ -503,9 +497,6 @@ function Planner({ prefs, days, dayIndex, onDay, onPrefs, onShuffle, onUpdateDay
 
                           <div
                             className={`stop${row.stop.uid === activeUid ? ' is-active' : ''}${isMeal ? ' stop--meal' : ''}`}
-                            ref={(el) => {
-                              rowRefs.current[row.stop.uid] = el
-                            }}
                           >
                             <button type="button" className="stop__no" onClick={() => setActiveUid(row.stop.uid)} aria-label={`Show stop ${i + 1} on the map`}>
                               {i + 1}
@@ -567,7 +558,7 @@ function Planner({ prefs, days, dayIndex, onDay, onPrefs, onShuffle, onUpdateDay
             </div>
 
             <div className="board__map">
-              <TripMap stops={mapStops} activeUid={activeUid} onPick={pick} offMap={offMap} caption={day ? `Day ${dayIndex + 1} · ${zones[day.zone].label}` : null} />
+              <TripMap stops={mapStops} activeUid={activeUid} offMap={offMap} caption={day ? `Day ${dayIndex + 1} · ${zones[day.zone].label}` : null} />
             </div>
           </div>
         </div>

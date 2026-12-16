@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
+import { useState } from 'react'
+import { m as motion } from 'framer-motion'
 import { projects } from '../data/site'
+import { useDialog, useSize } from '../sites/shared/hooks'
 
 const TABS = [
   { id: 'live', label: 'Live site' },
@@ -15,67 +16,13 @@ const DEVICES = [
   { id: 'phone', label: 'Phone', width: 390 },
 ]
 
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input, select, textarea, iframe, [tabindex]:not([tabindex="-1"])'
-
 export default function ProjectModal({ project, url, onClose }) {
   const [tab, setTab] = useState('live')
   const [device, setDevice] = useState(() => (window.innerWidth < 720 ? 'phone' : 'desktop'))
   const [loaded, setLoaded] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
-  const [stage, setStage] = useState({ width: 0, height: 0 })
-  const panelRef = useRef(null)
-  const stageRef = useRef(null)
-
-  // Escape to close, Tab wrapped inside the dialog, and the page behind it locked.
-  useEffect(() => {
-    const previouslyFocused = document.activeElement
-    const { overflow } = document.body.style
-    document.body.style.overflow = 'hidden'
-
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        onClose()
-        return
-      }
-      if (event.key !== 'Tab') return
-
-      const focusable = panelRef.current?.querySelectorAll(FOCUSABLE)
-      if (!focusable?.length) return
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-
-    document.addEventListener('keydown', onKeyDown)
-    panelRef.current?.querySelector(FOCUSABLE)?.focus()
-
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      document.body.style.overflow = overflow
-      previouslyFocused?.focus?.()
-    }
-  }, [onClose])
-
-  // Track the room available to the frame.
-  useEffect(() => {
-    const node = stageRef.current
-    if (!node) return undefined
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect
-      setStage({ width, height })
-    })
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [tab])
+  const panelRef = useDialog(true, onClose)
+  const [stageRef, stage] = useSize()
 
   // Escape pressed inside the site belongs to the site while one of its own
   // drawers is open; otherwise it closes this dialog. Checked on the way down,

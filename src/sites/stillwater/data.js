@@ -97,13 +97,6 @@ export function slotsFor(date, therapistId, now = new Date()) {
   })).filter((part) => part.times.length)
 }
 
-export function friendlyTime(hhmm) {
-  const [h, m] = hhmm.split(':').map(Number)
-  const suffix = h >= 12 ? 'pm' : 'am'
-  const hour = h % 12 === 0 ? 12 : h % 12
-  return `${hour}${m ? `:${String(m).padStart(2, '0')}` : ''} ${suffix}`
-}
-
 export function friendlyDuration(mins) {
   const h = Math.floor(mins / 60)
   const m = mins % 60

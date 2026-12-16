@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { m as motion } from 'framer-motion'
 import { about, experience, images } from '../data/site'
 
 const reveal = {
@@ -17,18 +17,22 @@ export default function About() {
     <section className="section about">
       <span className="anchor" id="about" />
 
-      <img className="shape about__shape about__shape--cube" src={images.shapes.purpleCube} alt="" />
-      <img className="shape about__shape about__shape--pyramid" src={images.shapes.bluePyramid} alt="" loading="lazy" />
-
       <div className="page about__grid">
         <motion.div className="about__story" {...reveal}>
-          <h2 className="section__heading about__heading">{about.heading}</h2>
+          <h2 className="mini-heading about__heading">
+            {about.heading} <span aria-hidden="true">⌘</span>
+          </h2>
           <p className="about__lead">{lead}</p>
           {rest.map((paragraph) => (
             <p className="about__text" key={paragraph}>
               {paragraph}
             </p>
           ))}
+          {about.cv && (
+            <a className="about__cv" href={about.cv.href} target="_blank" rel="noreferrer">
+              {about.cv.label} <span aria-hidden="true">↗</span>
+            </a>
+          )}
         </motion.div>
 
         <motion.div className="about__side" {...reveal} transition={{ duration: 0.6, delay: 0.12 }}>

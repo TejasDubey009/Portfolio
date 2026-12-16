@@ -614,10 +614,6 @@ a {
   box-shadow: 0 6px 18px rgba(207, 8, 108, 0.45);
 }
 
-.hero__skyline {
-  display: none;
-}
-
 @media (max-width: 1040px) {
   .quick {
     flex-wrap: wrap;
@@ -1935,10 +1931,6 @@ a {
 
   .quick select {
     width: 100%;
-  }
-
-  .hero__skyline {
-    margin-top: 8px;
   }
 
   .season a {

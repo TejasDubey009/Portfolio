@@ -23,7 +23,7 @@ export function useLocalStorage(key, initial) {
 }
 
 const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])'
 
 /**
  * Everything a modal surface owes the keyboard: Escape closes it, Tab stays
@@ -110,13 +110,13 @@ export function useInView(options = { rootMargin: '0px 0px -12% 0px' }) {
   return [ref, inView]
 }
 
-/** Width and height of an element, kept current as it resizes. */
+/**
+ * Width and height of an element, kept current as it resizes. A callback ref,
+ * so it follows the element even when it unmounts and mounts again.
+ */
 export function useSize() {
-  const ref = useRef(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
-
-  useEffect(() => {
-    const node = ref.current
+  const ref = useCallback((node) => {
     if (!node) return undefined
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect

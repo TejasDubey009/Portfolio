@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, m as motion } from 'framer-motion'
 import PortfolioBadge from '../shared/PortfolioBadge'
 import { Photo } from '../shared/img'
 import { addDays, formatDate, fromKey, inr, startOfDay } from '../shared/dates'

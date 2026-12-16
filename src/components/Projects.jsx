@@ -1,70 +1,121 @@
 import { useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, m as motion } from 'framer-motion'
 import { projects } from '../data/site'
 import ProjectModal from './ProjectModal'
-import ProjectShot from './ProjectShot'
 
 const siteUrl = (project) => `${import.meta.env.BASE_URL}${project.liveUrl}`
+const preview = (project, device) => `${import.meta.env.BASE_URL}previews/${project.slug}-${device}.webp`
 
-export default function Projects() {
-  const [openSlug, setOpenSlug] = useState(null)
-  const activeProject = projects.items.find((p) => p.slug === openSlug) ?? null
-  // An odd one out at the end gets the full row to itself.
-  const lastIsWide = projects.items.length % 2 === 1
+// Each piece of the collage: where it lands and how far it turns.
+const pieces = {
+  desktop: { y: 34, rotate: -3 },
+  phone: { y: 0, rotate: 5 },
+  chip: (i) => ({ y: 0, rotate: [-4, 3, -2][i % 3] }),
+}
+
+function Collage({ project }) {
+  const enter = (to, i) => ({
+    initial: { opacity: 0, y: to.y + 18, rotate: 0, scale: 0.96 },
+    animate: { opacity: 1, y: to.y, rotate: to.rotate, scale: 1 },
+    exit: { opacity: 0, y: to.y - 8, transition: { duration: 0.15 } },
+    transition: { duration: 0.32, delay: i * 0.05, ease: [0.22, 1, 0.36, 1] },
+  })
 
   return (
-    <section className="section projects">
+    <div className="made__collage" style={{ '--project-accent': project.accent, '--stage': project.stage }}>
+      <motion.div className="made__browser" {...enter(pieces.desktop, 0)}>
+        <div className="made__bar" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <span>/{project.liveUrl}</span>
+        </div>
+        <img src={preview(project, 'desktop')} alt="" width="1200" height="800" decoding="async" />
+      </motion.div>
+
+      <motion.div className="made__phone" {...enter(pieces.phone, 1)}>
+        <img src={preview(project, 'phone')} alt="" width="390" height="844" decoding="async" />
+      </motion.div>
+
+      <div className="made__chips">
+        {[project.industry, ...project.build.slice(0, 3)].map((chip, i) => (
+          <motion.span className="made__chip" key={chip} {...enter(pieces.chip(i), 2 + i)}>
+            {chip}
+          </motion.span>
+        ))}
+      </div>
+
+      <motion.span className="made__sticker" {...enter({ y: 0, rotate: -8 }, 6)}>
+        Try it live ↗
+      </motion.span>
+    </div>
+  )
+}
+
+// A plain list of the five sites. Hovering a row fans out a collage of that
+// site beside the list; clicking opens it live in the modal.
+export default function Projects() {
+  const [openSlug, setOpenSlug] = useState(null)
+  const [peekSlug, setPeekSlug] = useState(null)
+  const activeProject = projects.items.find((p) => p.slug === openSlug) ?? null
+  const peek = projects.items.find((p) => p.slug === peekSlug) ?? null
+
+  return (
+    <section className="base-section made">
       <span className="anchor" id="projects" />
-      <h2 className="section__heading">{projects.heading}</h2>
 
-      <div className="page">
-        <p className="projects__intro">{projects.intro}</p>
-
-        <div className="projects__grid">
-          {projects.items.map((project, i) => {
-            const wide = lastIsWide && i === projects.items.length - 1
-            return (
-              <motion.article
-                className={`projects__item${wide ? ' projects__item--wide' : ''}`}
-                key={project.slug}
-                style={{ '--project-accent': project.accent }}
-                initial={{ opacity: 0, y: 40 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.5, delay: wide ? 0 : (i % 2) * 0.1 }}
-              >
+      <div className="made__grid">
+        <div className="made__list">
+          <h2 className="base-heading">
+            {projects.heading} <span aria-hidden="true">{projects.glyph}</span>
+          </h2>
+          <ul onMouseLeave={() => setPeekSlug(null)}>
+            {projects.items.map((project) => (
+              <li className="made__item" key={project.slug} style={{ '--project-accent': project.accent, '--stage': project.stage }}>
                 <button
                   type="button"
-                  className="projects__card"
+                  className={`made__row${peekSlug === project.slug ? ' is-peeking' : ''}`}
+                  onMouseEnter={() => setPeekSlug(project.slug)}
+                  onFocus={() => setPeekSlug(project.slug)}
                   onClick={() => setOpenSlug(project.slug)}
                   aria-haspopup="dialog"
                   aria-label={`Preview ${project.title} live`}
                 >
-                  <ProjectShot project={project} />
-                  <span className="projects__launch" aria-hidden="true">
-                    {projects.cardCta} →
+                  <span className="made__thumb" aria-hidden="true">
+                    <img src={preview(project, 'phone')} alt="" width="390" height="844" loading="lazy" decoding="async" />
+                  </span>
+                  <span className="made__text">
+                    <b>{project.title}</b>
+                    <span>{project.short}</span>
                   </span>
                 </button>
+                <a className="made__out" href={siteUrl(project)} target="_blank" rel="noreferrer" aria-label={`${projects.visitCta}: ${project.title}`}>
+                  ↗
+                </a>
+              </li>
+            ))}
+          </ul>
 
-                <div className="projects__text">
-                  <span className="projects__category">{project.industry}</span>
-                  <h3 className="projects__title">{project.title}</h3>
-                  <p className="projects__tagline">{project.tagline}</p>
-                  <div className="projects__links">
-                    <button type="button" className="projects__link" onClick={() => setOpenSlug(project.slug)}>
-                      {projects.previewCta}
-                    </button>
-                    <a className="projects__link projects__link--out" href={siteUrl(project)} target="_blank" rel="noreferrer">
-                      {projects.visitCta} <span aria-hidden="true">↗</span>
-                    </a>
-                  </div>
-                </div>
-              </motion.article>
-            )
-          })}
+          <p className="made__note">{projects.note}</p>
         </div>
 
-        <p className="projects__note">{projects.note}</p>
+        <div className="made__stage" aria-hidden="true">
+          <AnimatePresence mode="wait">
+            {peek ? (
+              <Collage project={peek} key={peek.slug} />
+            ) : (
+              <motion.p
+                className="made__hint"
+                key="hint"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0, transition: { duration: 0.1 } }}
+              >
+                {projects.hint}
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
 
       <AnimatePresence>

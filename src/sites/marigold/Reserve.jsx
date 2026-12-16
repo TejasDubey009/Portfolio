@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, m as motion } from 'framer-motion'
 import {
   addDays,
   calendarLink,
   formatDate,
   fromKey,
+  friendlyTime,
   isSameDay,
   makeReference,
   startOfDay,
   toKey,
+  toMinutes,
 } from '../shared/dates'
 import { useDialog } from '../shared/hooks'
 import { brand, occasions } from './data'
-import { friendlyTime, isClosedOn, slotsFor, toMinutes } from './util'
+import { isClosedOn, slotsFor } from './util'
 import { Close } from './icons'
 
 const GUESTS = [1, 2, 3, 4, 5, 6, 7, 8]

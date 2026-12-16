@@ -19,24 +19,26 @@ npm run lint     # oxlint
 index.html               the portfolio
 work/<slug>/index.html   one HTML entry per sample site  →  /work/<slug>/
 public/previews/         card art: <slug>-desktop.webp and <slug>-phone.webp
+public/desk/             hero objects: free Unsplash/Pexels photos, cut out with macOS Vision
+public/radio/            the radio stations (mp3s from Pixabay; see README.txt there)
 src/
-  App.jsx                section order + hash deep-linking
+  App.jsx                the base page: Hero, Cooking, Projects, Elsewhere, AboutNote (+ hash deep-linking)
   index.css              design tokens and every portfolio style
   data/site.js           all copy, links, projects and image URLs
-  data/logos.js          the 12 tech-stack brand marks (raw SVG)
   components/
     Nav.jsx              floating pill nav, active link tracks scroll position
-    Hero.jsx             marquee, rotating role line, six floating 3D shapes
-    About.jsx            three sticky panels that stack as you scroll
-    Experience.jsx       work history cards
-    MvpSprint.jsx        the three-week 0-to-1 delivery timeline
-    BrandShowcase.jsx    brand architecture pillars
-    Stack.jsx            12 flip cards (hover on desktop, tap on touch)
-    Services.jsx         sticky numeral column synced to scrolling descriptions
-    Projects.jsx         five project cards; each opens the live site in a modal
-    ProjectShot.jsx      card art: desktop capture in a browser frame, plus phone
+    Hero.jsx             a desk seen from above: name, circle photo, real objects (public/desk/)
+    DoodleRails.jsx      linocut stamps down both screen edges, with notes (≥1360px)
+    sound.js             click sounds, synthesised with Web Audio (no audio files)
+    About.jsx            three sticky panels that stack as you scroll, plus work history
+    Expertise.jsx        five expertise rows: ghost numeral, name, what it covers
+    Projects.jsx         "Recently made" list; hover fans out a collage, click opens the modal
+    Cooking.jsx          "Currently cooking" note under the hero
+    Elsewhere.jsx        "Other work" cards: LinkedIn, X, call, resume
+    AboutNote.jsx        closing About block and the line of links
+    (Nav, About, Expertise, DoodleRails and Footer are kept but not rendered)
     ProjectModal.jsx     the live site in a resizable frame, and notes on the build
-    Footer.jsx           contact/link columns and the oversized wordmark
+    Footer.jsx           paper contact card with a checklist and rocket, ticker, signature, links
   sites/
     shared/              photo component, hooks, date helpers, portfolio badge
     marigold/            restaurant & café
@@ -58,7 +60,7 @@ except the small helpers in `src/sites/shared/`.
 | `/work/kurinji/` | Kurinji House, hotel & homestay | Booking engine: two-month calendar with nightly rates and sold-out nights, room choice, extras, guest details, confirmation; look up or cancel a booking |
 | `/work/stillwater/` | Stillwater, spa & boutique | Treatment builder and booking (therapist, day, time); apothecary shop with a bag; a gift card that tilts in 3D |
 | `/work/ninefold/` | Ninefold, art gallery | CSS-3D viewing room with works hung to scale; filterable works index with zoom; shortlist and enquiry; programme RSVP |
-| `/work/bonjour-pondy/` | Bonjour Pondy, trip planner | Generates a day-by-day itinerary from days, pace and interests; reorder, swap, add and remove stops with times and distances recalculated; flat/3D map; seasons chart; budget estimator |
+| `/work/bonjour-pondy/` | Bonjour Pondy, trip planner | Generates a day-by-day itinerary from days, pace and interests; reorder, swap, add and remove stops with times and distances recalculated; 2D satellite map (Leaflet); seasons chart; budget estimator |
 
 Things worth knowing:
 
@@ -69,7 +71,7 @@ Things worth knowing:
   are derived from a hash of the date, so a site behaves the same on every visit.
 - **Photography is hot-linked from Unsplash** through `src/sites/shared/img.jsx`.
   The gallery's artworks are generated in code (`src/sites/ninefold/Art.jsx`),
-  and the Pondicherry map and illustrations are drawn in SVG.
+  the Pondicherry illustrations are drawn in SVG, and its map shows Esri satellite tiles through Leaflet.
 - **Bonjour Pondy uses real places**, but its timings, prices and coordinates are
   indicative. The other four businesses are invented.
 - Every site shows a small "Concept site by Tejaswi Dubey" link back to the

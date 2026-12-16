@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
+import { m as motion } from 'framer-motion'
 import { nav } from '../data/site'
 
 const sectionIds = nav.links.map((link) => link.href.slice(1))

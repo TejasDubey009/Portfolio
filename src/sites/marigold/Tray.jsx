@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
-import { inr } from '../shared/dates'
+import { AnimatePresence, m as motion } from 'framer-motion'
+import { friendlyTime, inr } from '../shared/dates'
 import { useDialog } from '../shared/hooks'
 import { brand } from './data'
-import { friendlyTime, openStatus, pickupTimes } from './util'
+import { openStatus, pickupTimes } from './util'
 import { Close, Minus, Plus } from './icons'
 import { Field } from './Reserve'
 

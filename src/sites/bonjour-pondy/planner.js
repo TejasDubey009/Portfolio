@@ -42,7 +42,7 @@ const TOWN = { lat: 11.9318, lng: 79.8345 }
 
 /* ------------------------------------------------------------- Distances */
 
-export function kmBetween(a, b) {
+function kmBetween(a, b) {
   const rad = Math.PI / 180
   const dLat = (b.lat - a.lat) * rad
   const dLng = (b.lng - a.lng) * rad

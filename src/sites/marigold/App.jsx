@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { motion, useScroll, useTransform } from 'framer-motion'
+import { m as motion, useScroll, useTransform } from 'framer-motion'
 import PortfolioBadge from '../shared/PortfolioBadge'
 import { Photo } from '../shared/img'
-import { formatDate, inr } from '../shared/dates'
+import { formatDate, friendlyTime, inr } from '../shared/dates'
 import { useLocalStorage, usePrefersReducedMotion } from '../shared/hooks'
 import {
   brand,
@@ -16,7 +16,7 @@ import {
   tagLabels,
   ticker,
 } from './data'
-import { friendlyTime, hoursFor, nextWeekday, openStatus } from './util'
+import { hoursFor, nextWeekday, openStatus } from './util'
 import { Arrow, Burst, Chilli, Minus, Plus, Search, Tray as TrayIcon } from './icons'
 import Reserve from './Reserve'
 import Tray from './Tray'

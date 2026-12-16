@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { m as motion } from 'framer-motion'
 import { expertise, images } from '../data/site'
 
 // Five areas, one row each: the ghost numeral, the name, and what it covers.
