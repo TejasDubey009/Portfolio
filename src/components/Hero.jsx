@@ -86,7 +86,17 @@ function useSketch(active) {
 
 // How far each object may wander in messy mode: [x px, y px, degrees]. The
 // radio and its card stay nearly upright so the card stays readable.
-const REACH = { player: [40, 24, 7], sticky: [60, 40, 18], camera: [80, 50, 24], plant: [50, 20, 8] }
+// The lamp sits at the top edge and the hourglass and keys at the bottom, so
+// they only move a little up and down or they would leave the hero.
+const REACH = {
+  player: [40, 24, 7],
+  sticky: [60, 40, 18],
+  camera: [80, 50, 24],
+  plant: [50, 20, 8],
+  lamp: [100, 30, 30],
+  hourglass: [100, 30, 30],
+  keys: [100, 30, 30],
+}
 const DEFAULT_REACH = [120, 90, 50]
 
 const scatter = () =>

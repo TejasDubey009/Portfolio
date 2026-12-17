@@ -303,7 +303,7 @@ p a:focus-visible {
 
 .hero {
   position: relative;
-  min-height: max(100vh, 760px);
+  min-height: max(100vh, 640px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -355,7 +355,10 @@ p a:focus-visible {
   position: absolute;
   top: 28px;
   z-index: 1;
-  width: clamp(250px, 28vw, 440px);
+  /* Sized by width, but never taller than the hero: the objects reach about
+     2.07 widths down from the top (1.87 for the cluster, plus the hourglass
+     and keys hanging past it), and 48px keeps them clear of the bottom. */
+  width: min(clamp(250px, 28vw, 440px), calc((max(100vh, 640px) - 48px) / 2.07));
   aspect-ratio: 460 / 860;
   container-type: inline-size;
 }
