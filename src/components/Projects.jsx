@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AnimatePresence, m as motion } from 'framer-motion'
+import { AnimatePresence, m as motion, useMotionValue, useSpring } from 'framer-motion'
 import { projects } from '../data/site'
 
 const siteUrl = (project) => `${import.meta.env.BASE_URL}${project.liveUrl}`
@@ -14,9 +14,9 @@ const pieces = {
 
 function Collage({ project }) {
   const enter = (to, i) => ({
-    initial: { opacity: 0, y: to.y + 18, rotate: 0, scale: 0.96 },
-    animate: { opacity: 1, y: to.y, rotate: to.rotate, scale: 1 },
-    exit: { opacity: 0, y: to.y - 8, transition: { duration: 0.15 } },
+    initial: { opacity: 0, y: to.y + 18, rotate: 0, scale: 0.96, filter: 'blur(4px)' },
+    animate: { opacity: 1, y: to.y, rotate: to.rotate, scale: 1, filter: 'blur(0px)' },
+    exit: { opacity: 0, y: to.y - 8, filter: 'blur(3px)', transition: { duration: 0.15 } },
     transition: { duration: 0.32, delay: i * 0.05, ease: [0.22, 1, 0.36, 1] },
   })
 
@@ -56,31 +56,54 @@ function Collage({ project }) {
 export default function Projects() {
   const [peekSlug, setPeekSlug] = useState(null)
   const peek = projects.items.find((p) => p.slug === peekSlug) ?? null
+  // A ring that glides to whichever row is being looked at.
+  const [ring, setRing] = useState({ y: 0, h: 0 })
+  const look = (e, slug) => {
+    const row = e.currentTarget.parentElement
+    setRing({ y: row.offsetTop, h: row.offsetHeight })
+    setPeekSlug(slug)
+  }
+  // The collage drifts a little after the cursor, on a lagging spring.
+  const spring = { stiffness: 120, damping: 20, mass: 0.6 }
+  const driftX = useSpring(useMotionValue(0), spring)
+  const driftY = useSpring(useMotionValue(0), spring)
+  const drift = (e) => {
+    const box = e.currentTarget.getBoundingClientRect()
+    driftX.set(((e.clientX - box.left) / box.width - 0.5) * 24)
+    driftY.set(((e.clientY - box.top) / box.height - 0.5) * 24)
+  }
 
   return (
     <section className="base-section made">
       <span className="anchor" id="projects" />
 
-      <div className="made__grid">
+      <div className="made__grid" onMouseMove={drift}>
         <div className="made__list">
           <h2 className="base-heading">
             {projects.heading} <span aria-hidden="true">{projects.glyph}</span>
           </h2>
-          <ul onMouseLeave={() => setPeekSlug(null)}>
-            {projects.items.map((project) => (
-              <li className="made__item" key={project.slug} style={{ '--project-accent': project.accent, '--stage': project.stage }}>
+          <ul className={peek ? 'is-looking' : undefined} onMouseLeave={() => setPeekSlug(null)}>
+            <motion.li
+              className="made__ring"
+              aria-hidden="true"
+              initial={false}
+              animate={{ y: ring.y, height: ring.h, opacity: peek ? 1 : 0 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 34, opacity: { duration: 0.2 } }}
+            />
+            {projects.items.map((project, i) => (
+              <li className={`made__item${peekSlug === project.slug ? ' is-current' : ''}`} key={project.slug} style={{ '--project-accent': project.accent, '--stage': project.stage }}>
                 <a
                   className={`made__row${peekSlug === project.slug ? ' is-peeking' : ''}`}
                   href={siteUrl(project)}
-                  onMouseEnter={() => setPeekSlug(project.slug)}
-                  onFocus={() => setPeekSlug(project.slug)}
+                  onMouseEnter={(e) => look(e, project.slug)}
+                  onFocus={(e) => look(e, project.slug)}
                   onClick={(e) => {
                     // On touch screens wide enough to show the collage, the
                     // first tap shows it and the second tap opens the site.
                     const touch = window.matchMedia('(hover: none) and (min-width: 1025px)').matches
                     if (touch && peekSlug !== project.slug) {
                       e.preventDefault()
-                      setPeekSlug(project.slug)
+                      look(e, project.slug)
                     }
                   }}
                 >
@@ -92,8 +115,14 @@ export default function Projects() {
                     <span>{project.short}</span>
                   </span>
                 </a>
+                <span className="made__num" aria-hidden="true">
+                  {String(i + 1).padStart(2, '0')}
+                </span>
                 <a className="made__out" href={siteUrl(project)} target="_blank" rel="noreferrer" aria-label={`${projects.visitCta}: ${project.title}`}>
-                  ↗
+                  <span className="made__arrow">
+                    <i>↗</i>
+                    <i>↗</i>
+                  </span>
                 </a>
               </li>
             ))}
@@ -102,7 +131,7 @@ export default function Projects() {
           <p className="made__note">{projects.note}</p>
         </div>
 
-        <div className="made__stage" aria-hidden="true">
+        <motion.div className="made__stage" aria-hidden="true" style={{ x: driftX, y: driftY }}>
           <AnimatePresence mode="wait">
             {peek ? (
               <Collage project={peek} key={peek.slug} />
@@ -118,7 +147,7 @@ export default function Projects() {
               </motion.p>
             )}
           </AnimatePresence>
-        </div>
+        </motion.div>
       </div>
     </section>
   )

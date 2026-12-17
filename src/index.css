@@ -104,8 +104,18 @@ button {
   cursor: pointer;
 }
 
+/* A warm terracotta wash instead of browser blue. */
 ::selection {
-  background: var(--peri-10);
+  background: rgba(214, 128, 86, 0.24);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* --------------------------------------------------------------------------
@@ -153,10 +163,15 @@ button {
   width: 1px;
 }
 
+/* Keyboard focus only: a soft warm ring that follows rounded corners. */
 a:focus-visible,
 button:focus-visible {
-  outline: 2px solid var(--peri);
+  outline: 2px solid var(--base-head, var(--peri));
   outline-offset: 3px;
+}
+
+p a:focus-visible {
+  border-radius: 4px;
 }
 
 .serif {
@@ -304,6 +319,7 @@ button:focus-visible {
   --desk: #fffaf5;
   --desk-ink: #2b2a27;
   --desk-shadow: drop-shadow(0 10px 14px rgba(60, 44, 20, 0.16)) drop-shadow(0 2px 3px rgba(60, 44, 20, 0.12));
+  --desk-shadow-lifted: drop-shadow(0 18px 22px rgba(60, 44, 20, 0.15)) drop-shadow(0 4px 6px rgba(60, 44, 20, 0.1));
   background: var(--desk);
   color: var(--desk-ink);
   transition: background-color 0.4s var(--ease);
@@ -371,7 +387,7 @@ button:focus-visible {
   translate: var(--mx, 0) var(--my, 0);
   rotate: calc(var(--tilt, 0deg) + var(--mr, 0deg));
   filter: var(--desk-shadow);
-  transition: transform 0.22s var(--ease), translate 0.55s var(--ease), rotate 0.55s var(--ease),
+  transition: transform 0.22s var(--ease), filter 0.22s var(--ease), translate 0.55s var(--ease), rotate 0.55s var(--ease),
     left 0.55s var(--ease), top 0.55s var(--ease), width 0.55s var(--ease);
 }
 
@@ -418,10 +434,16 @@ button.desk__item,
     transform: translateY(-5px);
   }
 
+  button.desk__item:hover,
+  .desk__player:hover .desk__radio {
+    filter: var(--desk-shadow-lifted);
+  }
+
   /* Paper only shifts a little; it is lying flat. */
-  .desk__notebook:hover,
-  .desk__page:hover {
+  button.desk__notebook:hover,
+  button.desk__page:hover {
     transform: translateY(-2px);
+    filter: drop-shadow(0 4px 4px rgba(60, 44, 20, 0.14)) drop-shadow(0 12px 18px rgba(60, 44, 20, 0.1));
   }
 }
 
@@ -434,7 +456,7 @@ button.desk__item:active,
 
 button.desk__item:focus-visible,
 .desk__radio:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--base-head);
   outline-offset: 6px;
   border-radius: 12px;
 }
@@ -654,7 +676,7 @@ button.desk__item:focus-visible,
   width: 100%;
   padding: 0;
   filter: var(--desk-shadow);
-  transition: transform 0.22s var(--ease);
+  transition: transform 0.22s var(--ease), filter 0.22s var(--ease);
 }
 
 .desk__radio img {
@@ -867,6 +889,7 @@ button.desk__item:focus-visible,
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: 100%;
   max-width: 600px;
   padding: 0 var(--gutter);
   text-align: center;
@@ -902,6 +925,10 @@ button.desk__item:focus-visible,
   line-height: 1.02;
   color: var(--base-head);
   white-space: nowrap;
+}
+
+.hero__j {
+  font-family: 'Mr De Haviland', 'Mrs Saint Delafield', cursive;
 }
 
 .hero__title {
@@ -940,6 +967,7 @@ button.desk__item:focus-visible,
 
 .desk__tool {
   position: relative;
+  z-index: 1;
   display: grid;
   place-items: center;
   width: 48px;
@@ -969,9 +997,24 @@ button.desk__item:focus-visible,
   transform: scale(0.94);
 }
 
-.desk__tool.is-on {
+/* The active tool's highlight slides between the buttons (48px + 12px gap). */
+.desk__tool-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 48px;
+  height: 48px;
   background: #ebe5de;
-  border-color: #e0d9d1;
+  border: 1px solid #e0d9d1;
+  border-radius: 12px;
+  translate: calc(var(--i) * 60px) 0;
+  transition: translate 0.38s cubic-bezier(0.34, 1.3, 0.64, 1), opacity 0.2s var(--ease);
+  pointer-events: none;
+}
+
+.desk__tool.is-on {
+  background: transparent;
+  border-color: transparent;
 }
 
 .desk__tool:focus-visible {
@@ -990,14 +1033,35 @@ button.desk__item:focus-visible,
   background: #2a2a2d;
   border-radius: 6px;
   opacity: 0;
-  translate: -50% 0;
+  translate: -50% -3px;
   pointer-events: none;
-  transition: opacity 0.15s var(--ease);
+  transition: opacity 0.15s var(--ease), translate 0.15s var(--ease);
+  transition-delay: 0.4s;
+}
+
+.desk__tools.is-warm .desk__tool-tip {
+  transition-delay: 0s;
+}
+
+.desk__tool-tip kbd {
+  display: inline-block;
+  min-width: 16px;
+  margin-left: 6px;
+  padding: 0 4px;
+  font: inherit;
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+  color: #d8d3cc;
+  border: 1px solid #4a4a4e;
+  border-bottom-width: 2px;
+  border-radius: 4px;
 }
 
 .desk__tool:hover .desk__tool-tip,
 .desk__tool:focus-visible .desk__tool-tip {
   opacity: 1;
+  translate: -50% 0;
 }
 
 .hero__down {
@@ -1179,6 +1243,16 @@ button.desk__item:focus-visible,
     top: 55%;
     width: 13%;
     --tilt: 0deg;
+  }
+}
+
+@media (max-width: 600px) {
+  .hero__content {
+    max-width: 100%;
+  }
+
+  .hero__name {
+    font-size: clamp(46px, 12.8vw, 68px);
   }
 }
 
@@ -2203,6 +2277,10 @@ body:has(.base) {
   background: var(--base-bg);
 }
 
+.base p {
+  text-wrap: pretty;
+}
+
 .base {
   font-family: 'IBM Plex Mono', ui-monospace, monospace;
   color: var(--base-text);
@@ -2280,6 +2358,7 @@ body:has(.base) {
 }
 
 .made__list ul {
+  position: relative;
   display: grid;
   gap: 16px;
   margin: 48px 0 0;
@@ -2289,6 +2368,76 @@ body:has(.base) {
 
 .made__item {
   position: relative;
+  transition: opacity 0.3s var(--ease);
+}
+
+/* While one project is being looked at, the others step back. */
+.made__list ul.is-looking .made__item:not(.is-current) {
+  opacity: 0.55;
+}
+
+/* A soft outline that glides from row to row with the cursor. */
+.made__ring {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  right: -8px;
+  z-index: 1;
+  border: 1px solid rgba(62, 62, 66, 0.12);
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+/* Index numbers sit in the same column as the arrows. */
+.made__num {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  width: 32px;
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--base-meta);
+  pointer-events: none;
+  transition: translate 0.25s var(--ease);
+}
+
+.made__item.is-current .made__num {
+  translate: 8px 0;
+}
+
+/* The arrow leaves to the top right while a fresh one slides in. */
+.made__arrow {
+  position: relative;
+  display: block;
+  width: 1em;
+  height: 1.2em;
+  overflow: hidden;
+}
+
+.made__arrow i {
+  position: absolute;
+  inset: 0;
+  font-style: normal;
+  line-height: 1.2em;
+  text-align: center;
+  transition: translate 0.32s var(--ease);
+}
+
+.made__arrow i + i {
+  translate: -110% 110%;
+}
+
+.made__item.is-current .made__arrow i,
+.made__out:hover .made__arrow i {
+  translate: 110% -110%;
+}
+
+.made__item.is-current .made__arrow i + i,
+.made__out:hover .made__arrow i + i {
+  translate: 0 0;
 }
 
 .made__row {
@@ -2369,6 +2518,14 @@ body:has(.base) {
   color: var(--base-link);
   border-radius: 50%;
   transition: background 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.made__out {
+  transition: background 0.2s var(--ease), color 0.2s var(--ease), translate 0.25s var(--ease);
+}
+
+.made__item.is-current .made__out {
+  translate: 8px -50%;
 }
 
 .made__out:hover,
@@ -2504,6 +2661,79 @@ body:has(.base) {
   stroke: var(--base-link);
   stroke-width: 1.6;
   stroke-linecap: round;
+}
+
+/* Email line under the cards, with a copy button. */
+.elsewhere__email {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 28px;
+  font-size: 14px;
+  color: var(--base-meta);
+}
+
+.elsewhere__email a {
+  color: var(--base-text);
+  text-decoration: underline;
+  text-decoration-color: rgba(62, 62, 66, 0.25);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.2s var(--ease);
+}
+
+.elsewhere__email a:hover {
+  text-decoration-color: currentColor;
+}
+
+.copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px 0 10px;
+  font-size: 12px;
+  color: var(--base-text);
+  background: var(--base-card);
+  border: 1px solid #ebe5de;
+  border-radius: 999px;
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.12s var(--ease);
+}
+
+.copy:hover {
+  background: #f3eee8;
+}
+
+.copy:active {
+  transform: scale(0.96);
+}
+
+.copy.is-done {
+  color: #3f7a52;
+  border-color: rgba(63, 122, 82, 0.3);
+}
+
+.copy svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+
+/* The label rolls up from "Copy email" to "Copied". */
+.copy__label {
+  position: relative;
+  display: inline-grid;
+  overflow: hidden;
+  min-width: 68px;
+}
+
+.copy__label > span {
+  grid-area: 1 / 1;
 }
 
 /* About */

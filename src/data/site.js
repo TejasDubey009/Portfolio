@@ -3,7 +3,7 @@
 const cdn = 'https://framerusercontent.com/images'
 
 export const images = {
-  profile: `${cdn}/qoOl321A37QIZfbMzYlvcGJWC1g.png?scale-down-to=1024`,
+  profile: '/profile.png',
   shapes: {
     yellowCube: `${cdn}/jaVohrUAKzleX6rjxEEOPrqeysw.png?width=1024&height=1024`,
     redPyramid: `${cdn}/nSf6ya4FcQ5iCpFIBAboozmlgzA.png?scale-down-to=512`,
@@ -29,9 +29,9 @@ export const hero = {
   subtitle: 'Design & Code',
   lede: 'shipping brands and production MVPs for high-growth startups, from the first sketch to launch day.',
   tools: [
-    { id: 'mess', label: 'Messy desk' },
-    { id: 'tidy', label: 'Cleaned-up mode' },
-    { id: 'draw', label: 'Draw on the desk' },
+    { id: 'mess', label: 'Messy desk', key: 'M' },
+    { id: 'tidy', label: 'Cleaned-up mode', key: 'T' },
+    { id: 'draw', label: 'Draw on the desk', key: 'D' },
   ],
   // The radio's stations. Files live in public/radio/ (Pixabay Content License,
   // free to use, no attribution needed). The dial cycles through them.
@@ -58,7 +58,7 @@ export const cooking = {
 export const aboutNote = {
   heading: 'About',
   paragraphs: [
-    "I'm a brand builder and rapid MVP architect who turns ambitious ideas into products people remember, in weeks rather than months.",
+    "I’m a brand builder and rapid MVP architect who turns ambitious ideas into products people remember, in weeks rather than months.",
     'My work sits where brand strategy, software engineering and AI meet: identity systems, production React builds, and LLM agents wired into real workflows.',
     'I build to make founders smile ☺.',
   ],
@@ -86,7 +86,7 @@ export const doodles = [
 export const about = {
   heading: 'About',
   paragraphs: [
-    "I don't just build websites — I build brands and launch production MVPs people remember. My work sits at the intersection of Brand Strategy, Software Engineering, and Artificial Intelligence.",
+    "I don’t just build websites — I build brands and launch production MVPs people remember. My work sits at the intersection of Brand Strategy, Software Engineering, and Artificial Intelligence.",
     'As a trusted partner for founders and enterprises, I transform ambitious ideas into market-ready digital products in weeks, not months. Every interface is designed to captivate users while maintaining lightning-fast performance.',
     'Engineered for 60 FPS interaction performance, accessibility, GPU acceleration, and edge-delivered AI integration across any industry.',
   ],
@@ -290,6 +290,7 @@ export const projects = {
 export const elsewhere = {
   heading: 'Other work',
   glyph: '⁕',
+  email: 'mailmeontejaswi@gmail.com',
   items: [
     {
       title: 'LinkedIn',
@@ -329,7 +330,7 @@ export const elsewhere = {
 export const footer = {
   // The card that opens the footer; the hero's button lands here.
   deal: {
-    heading: "What's my deal?",
+    heading: "What’s my deal?",
     text: [
       'I build brands and production MVPs for founders who would rather launch than wait.',
       'Strategy, design and engineering in one pair of hands, so nothing gets lost in a hand-off.',
@@ -337,7 +338,7 @@ export const footer = {
     email: 'mailmeontejaswi@gmail.com',
     lookingHeading: 'What I look for',
     looking: ['Founders who want to ship fast', 'Brands with a story worth telling', 'AI products people actually use'],
-    cta: { label: "let's chat!", href: 'https://calendly.com/mailmeontejaswi/30min' },
+    cta: { label: "let’s chat!", href: 'https://calendly.com/mailmeontejaswi/30min' },
     rocket: 'click to launch',
   },
   ticker: ['Idea → brand → MVP → launch', 'Currently booking sprints', 'Design and code, one pair of hands', 'Ships in 21 days', 'Built with care'],

@@ -117,6 +117,9 @@ export default function Hero() {
   const [pour, setPour] = useState(0)
   const [jingle, setJingle] = useState(0)
   const [sketchRef, clearSketch] = useSketch(mode === 'draw')
+  // Once one tooltip has shown, the next ones open without waiting.
+  const [warm, setWarm] = useState(false)
+  const warmTimer = useRef(0)
 
   const pick = (id) => {
     if (id === 'mess') {
@@ -133,6 +136,21 @@ export default function Hero() {
     }
     setMode((current) => (current === id ? null : id))
   }
+
+  // M, T and D work the toolbar from the keyboard.
+  const pickRef = useRef(pick)
+  pickRef.current = pick
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.target.closest?.('input, textarea, [contenteditable]')) return
+      const tool = hero.tools.find((t) => t.key.toLowerCase() === e.key.toLowerCase())
+      if (tool) pickRef.current(tool.id)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const active = hero.tools.findIndex((t) => t.id === mode)
 
   // Messy offsets only apply while the desk is in messy mode.
   const moved = (name) => (mode === 'mess' ? mess[name] : undefined)
@@ -261,15 +279,27 @@ export default function Hero() {
 
       <div className="hero__content">
         <div className="hero__photo">
-          <img src={images.profile} alt="Tejaswi Dubey" />
+          <img src={images.profile} alt="Tejaswi Dubey" width="150" height="150" loading="eager" decoding="async" />
         </div>
-        <h1 className="hero__name">{hero.name}</h1>
+        <h1 className="hero__name">
+          {/* Mrs Saint Delafield's j reads as an f, so that one letter borrows a sister font's j. */}
+          {hero.name.split(/(j)/).map((s, i) => (s === 'j' ? <span key={i} className="hero__j">j</span> : s))}
+        </h1>
         <p className="hero__title">{hero.title}</p>
         <p className="hero__subtitle">{hero.subtitle}</p>
         <p className="hero__lede">{hero.lede}</p>
       </div>
 
-      <div className="desk__tools" role="toolbar" aria-label="Desk tools">
+      <div
+        className={`desk__tools${warm ? ' is-warm' : ''}`}
+        role="toolbar"
+        aria-label="Desk tools"
+        onMouseLeave={() => {
+          clearTimeout(warmTimer.current)
+          setWarm(false)
+        }}
+      >
+        <span className="desk__tool-pill" style={{ '--i': Math.max(active, 0), opacity: active < 0 ? 0 : 1 }} aria-hidden="true" />
         {hero.tools.map((tool) => (
           <button
             type="button"
@@ -277,12 +307,18 @@ export default function Hero() {
             className={`desk__tool${mode === tool.id ? ' is-on' : ''}`}
             aria-pressed={mode === tool.id}
             aria-label={tool.label}
+            aria-keyshortcuts={tool.key}
             onClick={() => pick(tool.id)}
+            onMouseEnter={() => {
+              warmTimer.current = setTimeout(() => setWarm(true), 400)
+            }}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d={ICONS[tool.id]} />
             </svg>
-            <span className="desk__tool-tip">{tool.label}</span>
+            <span className="desk__tool-tip">
+              {tool.label} <kbd>{tool.key}</kbd>
+            </span>
           </button>
         ))}
       </div>
