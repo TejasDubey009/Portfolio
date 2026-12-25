@@ -43,7 +43,7 @@ const fragmentShader = /* glsl */ `
     vec3 through = (mix(vec3(0.090, 0.040, 0.014), vec3(0.800, 0.610, 0.470), uSky) + vec3(0.300, 0.105, 0.030) * uDusk * mix(1.35, 0.75, smoothstep(1.0, 2.1, vP.y))) * bars * mix(0.82, 1.08, smoothstep(1.0, 2.0, vP.y));
     vec3 front = vec3(0.040, 0.021, 0.009) * uLamp + vec3(0.050, 0.044, 0.036) * uSky;
     vec3 col = (through * mix(1.0, shade, 0.85) + front * shade) * weave * hem * edge * mix(0.55, 1.0, top);
-    gl_FragColor = vec4(col * vec3(1.0, 0.76, 0.50), 1.0);           // the amber of the baked curtains either side
+    gl_FragColor = vec4(col * vec3(0.72, 0.90, 0.80), 1.0);          // the sage of the curtains either side
   }`
 
 export function createCurtain(scene) {

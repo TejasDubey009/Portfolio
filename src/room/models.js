@@ -54,7 +54,7 @@ function rendered({ color, albedo = null, map = null, height = null, raise = 0, 
         vec3 v = normalize(cameraPosition - vP);
         float shape = 0.58 + 0.36 * n.y + 0.50 * max(dot(n, normalize(vec3(0.35, 0.45, 0.82))), 0.0);
         c = c * shape * vSoot + uSheen * vSoot * vec3(1.0, 0.52, 0.18) * pow(max(dot(n, normalize(v + vec3(0.2, 0.8, 0.4))), 0.0), 22.0);
-        vec3 col = relight(c, vP, normalize(mix(flatN, n, 0.6)), 0.0);
+        vec3 col = relight(c, vP, normalize(mix(flatN, n, 0.6)));
         #ifdef ALBEDO // by day it is lit from its real colour, the way the floor round it is
         vec3 by = uAlbedo;
         #ifdef MAP
@@ -151,7 +151,7 @@ function settle(o, dark = 0.42, low = -0.02, high = 0.34) {
   o.updateMatrixWorld(true)
   const v = new THREE.Vector3()
   o.traverse((m) => {
-    if (!m.isMesh || !m.material.defines.SOOT) return
+    if (!m.isMesh || !m.material.defines?.SOOT) return
     const p = m.geometry.attributes.position, c = new Float32Array(p.count * 3)
     for (let i = 0; i < p.count; i++) c.fill(dark + (1 - dark) * THREE.MathUtils.smoothstep(v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).y, low, high), i * 3, i * 3 + 3)
     m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3))
@@ -161,7 +161,7 @@ function settle(o, dark = 0.42, low = -0.02, high = 0.34) {
 export function createBackpack(contactShadow) {
   const weave = surface(64, [1, 1], (x, y) => 0.5 + 0.42 * (((x >> 2) + (y >> 2)) & 1) * Math.abs(Math.sin((x + y) * 0.39)) + Math.random() * 0.08)
   const S = (color, o) => rendered({ color, weave, bump: 0.0011, soot: true, ...o }), plain = { weave: null, bump: 0 }
-  const navy = S(lin(0.0046, 0.0028, 0.0024), { albedo: lin(0.038, 0.054, 0.115) }), deep = S(lin(0.0034, 0.0022, 0.0019), { albedo: lin(0.024, 0.036, 0.085) }), red = S(lin(0.0205, 0.0026, 0.0011), { albedo: lin(0.420, 0.070, 0.048) }), edge = S(lin(0.0105, 0.0014, 0.0007), { ...plain, albedo: lin(0.300, 0.040, 0.030) })
+  const navy = S(lin(0.0046, 0.0031, 0.0012), { albedo: lin(0.088, 0.100, 0.052) }), deep = S(lin(0.0032, 0.0021, 0.0009), { albedo: lin(0.055, 0.064, 0.035) }), red = S(lin(0.0190, 0.0046, 0.0011), { albedo: lin(0.440, 0.165, 0.055) }), edge = S(lin(0.0105, 0.0014, 0.0007), { ...plain, albedo: lin(0.290, 0.100, 0.035) })
   const tan = S(lin(0.0175, 0.0058, 0.0012), { ...plain, albedo: lin(0.430, 0.230, 0.090) }), zip = S(lin(0.0015, 0.0009, 0.0006), { ...plain, albedo: lin(0.022, 0.020, 0.020) }), dull = S(lin(0.021, 0.0105, 0.0034), { ...plain, albedo: lin(0.450, 0.330, 0.160), sheen: 0.01 })
   const bag = new THREE.Group()
   // body: fuller at the bottom, narrower at the shoulders, with a few soft dents
@@ -238,7 +238,7 @@ export function createFace(head, muzzle) {
     const d = ahead.clone().addScaledVector(right, r).addScaledVector(UP, u).normalize(), n = d.clone().divide(ball.size).normalize()
     return { at: d.clone().multiplyScalar(0.5 / d.clone().divide(ball.size).length()).add(ball.mid).addScaledVector(n, raise), n }
   }
-  const black = rendered({ color: lin(0.0017, 0.0008, 0.0004), sheen: 0.09 }), hole = rendered({ color: lin(0.0001, 0.00005, 0.00002) }), thread = rendered({ color: lin(0.021, 0.0095, 0.0032) }), wool = rendered({ color: lin(0.0016, 0.00065, 0.0003), sheen: 0.006 })
+  const black = rendered({ color: lin(0.0017, 0.0008, 0.0004), albedo: lin(0.016, 0.012, 0.010), sheen: 0.09 }), hole = rendered({ color: lin(0.0001, 0.00005, 0.00002), albedo: lin(0.004, 0.003, 0.003) }), thread = rendered({ color: lin(0.021, 0.0095, 0.0032), albedo: lin(0.42, 0.30, 0.18) }), wool = rendered({ color: lin(0.0016, 0.00065, 0.0003), albedo: lin(0.026, 0.017, 0.013), sheen: 0.006 })
   const strand = (pts, r, m) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 5, r, 7), m)
 
   const R = head.size.x * 0.078
@@ -361,7 +361,7 @@ export function createCameraKit() {
         vec2 q = vUv * 2.0 - 1.0; float rib = 0.5 + 0.5 * cos(vUv.y * 6.28318 * 11.0), far = smoothstep(0.55, 0.25, fwidth(vUv.y * 11.0));
         float bulb = exp(-q.y * q.y * 7.0) * (1.0 - smoothstep(0.55, 0.95, abs(q.x)));      // the tube behind the ribbed window
         vec3 c = vec3(0.250, 0.180, 0.112) * (0.72 + 0.34 * mix(0.5, rib, far)) * (0.80 + 0.55 * bulb) * (1.0 - 0.35 * smoothstep(0.82, 1.0, max(abs(q.x), abs(q.y))));
-        gl_FragColor = vec4(relight(c, vP, normalize(vN), 0.0) + uPop * vec3(4.5, 4.6, 5.0) * (0.55 + bulb), 1.0);
+        gl_FragColor = vec4(relight(c, vP, normalize(vN)) + uPop * vec3(4.5, 4.6, 5.0) * (0.55 + bulb), 1.0);
       }`,
   })
   head.add(mesh(new THREE.PlaneGeometry(0.0500, 0.0222), pane, 0, 0, 0.0168))
@@ -569,4 +569,164 @@ export function createToys() {
       rocket.rotation.z = -0.06 + Math.sin(t * 17) * 0.07 * push
     },
   }
+}
+
+// The gaming chair, turned towards the room. It swivels when clicked.
+export function createChair() {
+  const group = new THREE.Group(), top = new THREE.Group(), T = Math.PI / 2, REST = -0.62
+  group.position.set(0.985, 0, 0.30)
+  group.scale.setScalar(0.76)
+  const S = (r, g, b, o) => rendered({ color: lin(r * 0.070, g * 0.033, b * 0.0125), albedo: lin(r * 1.12, g * 1.12, b * 1.12), soot: true, ...o })
+  const white = S(0.74, 0.70, 0.62, { sheen: 0.010 }), beige = S(0.50, 0.375, 0.245, { sheen: 0.006 }), dark = S(0.045, 0.042, 0.042, { sheen: 0.02 }), steel = S(0.36, 0.35, 0.34, { sheen: 0.05 }), seam = S(0.34, 0.24, 0.15)
+  const add = (geo, mat, x = 0, y = 0, z = 0, to = top) => { const o = mesh(geo, mat, x, y, z); to.add(o); return o }
+  const block = (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 6, r)
+  const cord = (pts, r, mat, to, closed = false) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), closed), pts.length * 12, r, 12, closed), mat, 0, 0, 0, to)
+
+  // ---- five legs on wheels and the gas lift
+  for (let i = 0; i < 5; i++) {
+    const leg = new THREE.Group()
+    leg.rotation.y = (i / 5) * Math.PI * 2 + 0.3
+    group.add(leg)
+    const arm = add(block(0.052, 0.034, 0.30, 0.012), white, 0, 0.098, 0.165, leg)
+    arm.rotation.x = 0.13
+    add(new THREE.CylinderGeometry(0.009, 0.009, 0.04, 16), steel, 0, 0.070, 0.300, leg)
+    for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.029, 0.029, 0.018, 28).rotateZ(T), dark, s * 0.014, 0.030, 0.306, leg)
+    add(block(0.050, 0.026, 0.050, 0.010), beige, 0, 0.056, 0.302, leg)
+  }
+  add(new THREE.CylinderGeometry(0.044, 0.056, 0.075, 32), white, 0, 0.115, 0, group)
+  add(new THREE.CylinderGeometry(0.029, 0.029, 0.17, 28), dark, 0, 0.225, 0, group)
+  add(new THREE.CylinderGeometry(0.018, 0.018, 0.13, 24), steel, 0, 0.350, 0, group)
+  group.add(top)
+  add(block(0.24, 0.036, 0.26, 0.012), dark, 0, 0.408, 0)
+  const lever = add(new THREE.CylinderGeometry(0.006, 0.006, 0.17, 12).rotateZ(T), steel, 0.19, 0.405, 0.05)
+  add(block(0.052, 0.016, 0.022, 0.007), dark, 0.095, 0, 0, lever)
+
+  // ---- seat: a flat middle between raised sides
+  add(pillow(0.40, 0.105, 0.50, 5, null), beige, 0, 0.474, 0.015)
+  for (const s of [-1, 1]) add(pillow(0.115, 0.135, 0.52, 4, null), white, s * 0.205, 0.488, 0.005).rotation.z = s * 0.24
+  add(pillow(0.47, 0.090, 0.10, 3.6, null), white, 0, 0.470, 0.240)
+  for (const s of [-1, 1]) cord([[s * 0.147, 0.523, -0.20], [s * 0.150, 0.528, 0], [s * 0.147, 0.520, 0.205]], 0.0032, seam)
+
+  // ---- back: the racing-seat outline, with two openings for a belt that is not there
+  const back = new THREE.Group()
+  back.position.set(0, 0.500, -0.215)
+  back.rotation.x = -0.20
+  top.add(back)
+  const right = [[0.150, 0.000], [0.196, 0.050], [0.206, 0.160], [0.196, 0.280], [0.232, 0.400], [0.250, 0.500], [0.226, 0.590], [0.170, 0.640], [0.150, 0.700], [0.128, 0.752], [0.070, 0.776]]
+  const edge = [...right, ...right.slice().reverse().map(([x, y]) => [-x, y])], shape = new THREE.Shape(new THREE.SplineCurve(edge.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(120))
+  for (const s of [-1, 1]) shape.holes.push(new THREE.Path(new THREE.SplineCurve([[0.052, 0.618], [0.086, 0.606], [0.122, 0.612], [0.116, 0.640], [0.084, 0.652], [0.056, 0.642], [0.052, 0.618]].map(([x, y]) => new THREE.Vector2(s * x, y))).getPoints(36)))
+  add(new THREE.ExtrudeGeometry(shape, { depth: 0.036, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.016, bevelSegments: 5, curveSegments: 20 }), white, 0, 0, -0.030, back)
+  add(pillow(0.235, 0.55, 0.050, 5, null), beige, 0, 0.300, 0.020, back)
+  for (const s of [-1, 1]) {
+    const line = right.slice(0, 7).map(([x, y]) => [s * (x - 0.034), y * 0.93 + 0.030, 0.030])
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line.map((p) => new THREE.Vector3(...p))), 80, 0.030, 18), white, 0, 0, 0, back) // padded wings
+    for (const e of [line[0], line.at(-1)]) add(new THREE.SphereGeometry(0.030, 24, 16), white, ...e, back)
+    cord(line.map(([x, y, z]) => [x - s * 0.028, y, z + 0.010]), 0.0030, seam, back)
+    cord([[s * 0.052, 0.618, 0.023], [s * 0.086, 0.606, 0.023], [s * 0.122, 0.612, 0.023], [s * 0.116, 0.640, 0.023], [s * 0.084, 0.652, 0.023], [s * 0.056, 0.642, 0.023]], 0.0055, beige, back, true)
+  }
+  add(pillow(0.230, 0.110, 0.075, 2.8, null), beige, 0, 0.695, 0.052, back)
+  add(pillow(0.290, 0.150, 0.085, 2.8, null), white, 0, 0.135, 0.068, back)
+  for (const y of [0.112, 0.158]) cord([[-0.120, y, 0.107], [0, y, 0.113], [0.120, y, 0.107]], 0.0026, seam, back)
+  for (const s of [-1, 1]) add(block(0.030, 0.13, 0.055, 0.010), dark, s * 0.205, 0.470, -0.205)
+
+  // ---- arms
+  for (const s of [-1, 1]) {
+    add(block(0.10, 0.020, 0.060, 0.008), dark, s * 0.235, 0.412, 0)
+    add(block(0.030, 0.150, 0.056, 0.010), dark, s * 0.285, 0.480, 0)
+    add(block(0.024, 0.110, 0.044, 0.008), steel, s * 0.285, 0.590, 0)
+    add(block(0.084, 0.028, 0.245, 0.013), dark, s * 0.283, 0.655, 0.020)
+  }
+  settle(group, 0.40, -0.02, 0.55)
+  top.rotation.y = REST
+  group.updateMatrixWorld(true)
+  let speed = 0
+  return {
+    group, top,
+    spin() { speed = 5.2 },
+    update(dt) {
+      if (!speed) return
+      top.rotation.y += speed * dt
+      speed *= Math.exp(-dt * 1.15)
+      const left = ((REST - top.rotation.y) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) // how far it still is from where it stood
+      if (speed < 1.1) { speed = Math.max(0.05, left * 1.15); if (left < 0.004 || left > 6.27) { top.rotation.y = REST; speed = 0 } }
+    },
+  }
+}
+
+// The desk's legs: two lifting columns on long feet, and the switch that moves them.
+export function createLift() {
+  const group = new THREE.Group()
+  const S = (r, g, b, o) => rendered({ color: lin(r * 0.050, g * 0.024, b * 0.0095), albedo: lin(r, g, b), soot: true, ...o })
+  const white = S(0.70, 0.67, 0.61, { sheen: 0.012 }), inner = S(0.58, 0.56, 0.52, { sheen: 0.03 }), dark = S(0.030, 0.028, 0.028, { sheen: 0.02 })
+  const add = (w, h, d, r, mat, x, y, z) => { const o = mesh(new RoundedBoxGeometry(w, h, d, 5, r), mat, x, y, z); group.add(o); return o }
+  for (const x of [-0.585, 0.885]) {
+    add(0.074, 0.030, 0.480, 0.010, white, x, 0.029, -0.440)
+    for (const z of [-0.650, -0.230]) add(0.046, 0.014, 0.046, 0.005, dark, x, 0.008, z)
+    add(0.086, 0.360, 0.062, 0.008, white, x, 0.222, -0.395)
+    add(0.090, 0.012, 0.066, 0.004, dark, x, 0.402, -0.395)
+    add(0.068, 0.320, 0.046, 0.007, inner, x, 0.560, -0.395)
+    add(0.090, 0.022, 0.500, 0.007, white, x, 0.708, -0.395)
+  }
+  add(1.42, 0.050, 0.030, 0.008, white, 0.15, 0.672, -0.395)
+  // the switch, on the front board
+  add(0.112, 0.034, 0.012, 0.005, dark, 0.262, 0.664, -0.096)
+  const c = document.createElement('canvas'), g = c.getContext('2d')
+  c.width = 336; c.height = 102
+  g.fillStyle = '#f4efe6'
+  for (const [x, d] of [[60, 1], [128, -1]]) { g.beginPath(); g.moveTo(x - 20, 51 + 13 * d); g.lineTo(x + 20, 51 + 13 * d); g.lineTo(x, 51 - 17 * d); g.fill() }
+  g.fillStyle = '#ffb35c'
+  g.font = '700 50px ui-monospace, monospace'
+  g.textAlign = 'center'
+  g.fillText('76', 246, 68)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 8
+  const marks = mesh(new THREE.PlaneGeometry(0.106, 0.0322), new THREE.MeshBasicMaterial({ map: t, transparent: true, color: '#b9b2a6', depthWrite: false }), 0.262, 0.664, -0.0895)
+  group.add(marks)
+  settle(group, 0.45, -0.02, 0.5)
+  return group
+}
+
+// Tulips in a pale ribbed pot on the window sill.
+export function createFlowers(contactShadow) {
+  const group = new THREE.Group(), pot = [], V = (x, y, z) => new THREE.Vector3(x, y, z)
+  group.position.set(1.43, 0.9502, -0.71)
+  const S = (r, g, b, o) => rendered({ color: lin(r * 0.240, g * 0.110, b * 0.042), albedo: lin(r * 1.5, g * 1.5, b * 1.5), ...o })
+  const glaze = S(0.62, 0.60, 0.52, { sheen: 0.03 }), earth = S(0.075, 0.045, 0.03), stem = S(0.17, 0.30, 0.10), leaf = S(0.11, 0.25, 0.10, { sheen: 0.008 }), leaf2 = S(0.17, 0.32, 0.13, { sheen: 0.008 })
+  const petals = [S(0.72, 0.27, 0.24, { sheen: 0.01 }), S(0.76, 0.62, 0.44, { sheen: 0.01 }), S(0.66, 0.36, 0.36, { sheen: 0.01 })]
+  const add = (geo, mat, x = 0, y = 0, z = 0, to = group) => { const o = mesh(geo, mat, x, y, z); to.add(o); return o }
+  group.add(contactShadow(0.20, 0.16))
+  for (const [x, y] of [[0.0001, 0.004], [0.044, 0.004], [0.049, 0.010], [0.061, 0.050], [0.066, 0.092], [0.069, 0.096], [0.069, 0.110], [0.066, 0.113], [0.061, 0.111], [0.059, 0.098], [0.0001, 0.097]]) pot.push(new THREE.Vector2(x, y))
+  const body = new THREE.LatheGeometry(pot, 120), p = body.attributes.position
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 0.02 && y < 0.093) { const k = 1 + 0.022 * Math.cos(Math.atan2(p.getZ(i), p.getX(i)) * 24); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k) } }
+  body.computeVertexNormals()
+  add(body, glaze)
+  add(new THREE.CylinderGeometry(0.060, 0.060, 0.002, 40), earth, 0, 0.0995, 0)
+
+  // one petal, cupped and coming to a soft point; six of them close into a flower
+  const petal = new THREE.PlaneGeometry(1, 1, 10, 14), q = petal.attributes.position
+  for (let i = 0; i < q.count; i++) {
+    const u = q.getX(i) * 2, t = q.getY(i) + 0.5, w = Math.sin(Math.PI * Math.min(1, t * 0.86 + 0.10)) ** 0.75 * 0.0185, r = 0.0050 + 0.0165 * Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.62) - 0.0035 * t * t, a = (u * w) / Math.max(r, 0.006)
+    q.setXYZ(i, Math.sin(a) * r, t * 0.050 - Math.abs(u) ** 3 * 0.006 * t, Math.cos(a) * r)
+  }
+  petal.computeVertexNormals()
+  const blade = (h, w, bend, turn, x, z, mat) => { // a long leaf, folded along its middle
+    const geo = new THREE.PlaneGeometry(1, 1, 6, 22), l = geo.attributes.position
+    for (let i = 0; i < l.count; i++) { const u = l.getX(i) * 2, t = l.getY(i) + 0.5, wide = w * Math.sin(Math.PI * (0.10 + t * 0.90)) ** 0.7; l.setXYZ(i, u * wide, h * (t - 0.22 * bend * t * t), h * bend * t * t * 0.75 + Math.abs(u) * wide * 0.42) }
+    geo.computeVertexNormals()
+    add(geo, mat, x, 0.095, z).rotation.y = turn
+  }
+  const stems = [[0, 0.008, 0.215, 0.02, 0.4, 0], [-0.024, 0.010, 0.180, 0.055, 4.4, 1], [0.026, 0.004, 0.190, 0.055, 1.7, 0], [-0.010, -0.020, 0.240, 0.045, 3.4, 2], [0.016, -0.016, 0.235, 0.040, 2.4, 1], [-0.030, -0.008, 0.160, 0.085, 4.9, 2], [0.032, 0.014, 0.150, 0.080, 1.0, 1]]
+  for (const [x, z, h, lean, way, kind] of stems) {
+    const tip = V(x + Math.sin(way) * lean, 0.095 + h, z + Math.cos(way) * lean), curve = new THREE.CatmullRomCurve3([V(x, 0.095, z), V(x + Math.sin(way) * lean * 0.25, 0.095 + h * 0.5, z + Math.cos(way) * lean * 0.25), tip]), dir = curve.getTangentAt(1)
+    add(new THREE.TubeGeometry(curve, 24, 0.0028, 10), stem)
+    const head = new THREE.Group()
+    head.position.copy(tip)
+    head.quaternion.setFromUnitVectors(V(0, 1, 0), dir)
+    head.scale.setScalar(0.98 + ((kind * 7 + h * 100) % 3) * 0.05)
+    group.add(head)
+    for (let k = 0; k < 6; k++) { const o = add(petal, petals[kind], 0, 0, 0, head); o.rotation.set(k % 2 ? 0.05 : -0.04, (k * Math.PI) / 3 + way, 0, 'YXZ'); o.scale.setScalar(k % 2 ? 1 : 0.93) }
+  }
+  for (const [h, w, b, t, x, z, m] of [[0.185, 0.0135, 0.42, 0.5, 0.014, 0.024, 0], [0.200, 0.0145, 0.50, 5.3, -0.026, 0.016, 1], [0.170, 0.0130, 0.55, 1.6, 0.034, 0, 1], [0.205, 0.0140, 0.36, 3.6, -0.012, -0.024, 0], [0.165, 0.0125, 0.60, 4.6, -0.036, -0.004, 0], [0.190, 0.0130, 0.40, 2.4, 0.022, -0.022, 1]]) blade(h, w, b, t, x, z, m ? leaf2 : leaf)
+  return group
 }

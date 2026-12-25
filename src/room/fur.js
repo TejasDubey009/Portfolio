@@ -1,13 +1,13 @@
-// The bear's fur, hair by hair. The render has fur painted on, which goes soft up close. Each hair here stands on the bear's
-// own surface and takes its colour from the spot of the picture it grows out of, so the bear keeps its shape, its colours
-// and its light, and only gains detail.
+// The bear's fur, hair by hair. Each hair stands on the bear's own surface and is lit by the same light as the desk it sits on.
 import * as THREE from 'three'
-import { light, RELIGHT } from './light'
+import { light, RELIGHT, LAMPLIGHT } from './light'
+import { LOWLIGHT } from './lower'
 import { createFace } from './models'
 
 // The triangles of the furry parts, as the room file stores them: legs, arms, ears, head, muzzle, belly, body.
 const RUNS = [[116529, 117248], [119405, 120124], [117248, 117967], [120124, 120843], [117967, 118686], [120843, 121562], [122281, 123000], [121562, 122281], [123000, 123719], [123719, 124438]]
-const BOW = new THREE.Box3(new THREE.Vector3(0.692, 0.881, -0.386), new THREE.Vector3(0.788, 0.909, -0.352)) // no hair grows through it
+const COAT = [0.50, 0.285, 0.135], PALE = [0.66, 0.44, 0.245] // the muzzle and the belly are lighter
+const BOW = new THREE.Box3(new THREE.Vector3(0.706, 0.885, -0.364), new THREE.Vector3(0.774, 0.903, -0.348)) // no hair grows through it
 
 export function createFur(scene, geo, camAt, picture, count) {
   const p = geo.attributes.position, ix = geo.index.array, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Vector3(), to = new THREE.Vector3()
@@ -36,7 +36,7 @@ export function createFur(scene, geo, camAt, picture, count) {
   }
   const firstFace = tris.findIndex((t) => t[1] === parts[6]) - 1, lastFace = tris.findLastIndex((t) => t[1] === parts[7]) + 1
   const ray = new THREE.Ray(camAt.clone()), hit = new THREE.Vector3()
-  const root = new Float32Array(count * 3), grow = new Float32Array(count * 3), look = new Float32Array(count * 2)
+  const root = new Float32Array(count * 3), grow = new Float32Array(count * 3), look = new Float32Array(count * 2), dye = new Float32Array(count * 3)
   let at = 0
   for (let i = 0; i < count; i++) {
     while (areas[at] < ((i + Math.random()) / count) * total && at < tris.length - 1) at++
@@ -52,12 +52,13 @@ export function createFur(scene, geo, camAt, picture, count) {
     if (ray.intersectBox(BOW, hit)) n.setScalar(0)
     if (at > firstFace && at < lastFace && (covers(a) || covers(c.copy(a).add(n)))) n.setScalar(0)
     a.toArray(root, i * 3); n.toArray(grow, i * 3)
+    dye.set(part === parts[7] || part === parts[8] ? PALE : COAT, i * 3)
     look[i * 2] = Math.random(); look[i * 2 + 1] = Math.random()
   }
   // shuffled, so that drawing only the first part of them thins the coat evenly
   for (let i = count - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
-    for (const [arr, w] of [[root, 3], [grow, 3], [look, 2]]) for (let k = 0; k < w; k++) { const s = arr[i * w + k]; arr[i * w + k] = arr[j * w + k]; arr[j * w + k] = s }
+    for (const [arr, w] of [[root, 3], [grow, 3], [look, 2], [dye, 3]]) for (let k = 0; k < w; k++) { const s = arr[i * w + k]; arr[i * w + k] = arr[j * w + k]; arr[j * w + k] = s }
   }
   const hair = new THREE.InstancedBufferGeometry()
   hair.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -0.8, 0.5, 0, 0.8, 0.5, 0, 0, 1, 0], 3))
@@ -65,25 +66,25 @@ export function createFur(scene, geo, camAt, picture, count) {
   hair.setAttribute('root', new THREE.InstancedBufferAttribute(root, 3))
   hair.setAttribute('grow', new THREE.InstancedBufferAttribute(grow, 3))
   hair.setAttribute('look', new THREE.InstancedBufferAttribute(look, 2))
+  hair.setAttribute('dye', new THREE.InstancedBufferAttribute(dye, 3))
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...light, tA: picture.tA, tAoff: picture.tAoff, uVPa: picture.uVPa, uLamp: picture.uLamp, uHasOff: picture.uHasOff, uPx: { value: 1 } },
+    uniforms: { ...light, tLower: picture.tLower, uVPa: picture.uVPa, uPx: { value: 1 } },
     vertexShader: `
-      attribute vec3 root, grow; attribute vec2 look; uniform mat4 uVPa; uniform float uPx; varying vec4 vRoot; varying vec3 vW; varying float vTone;
+      attribute vec3 root, grow, dye; attribute vec2 look; uniform mat4 uVPa; uniform float uPx; varying vec4 vRoot; varying vec3 vW, vN, vDye; varying float vTone;
       void main(){
-        float up = position.y; vec3 w = root + grow * up; w.y -= up * up * length(grow) * (0.25 + 0.3 * look.x);   // the tip droops
+        vDye = dye; vN = grow; float up = position.y; vec3 w = root + grow * up; w.y -= up * up * length(grow) * (0.25 + 0.3 * look.x);   // the tip droops
         vec4 v = viewMatrix * vec4(w, 1.0), g = viewMatrix * vec4(grow, 0.0);
         vec2 side = normalize(vec2(-g.y, g.x) + 1e-5);
         v.xy += side * position.x * max(0.00034, uPx * -v.z) * (1.0 - 0.55 * up);    // never thinner than a pixel, or it would shimmer
-        vRoot = uVPa * vec4(root, 1.0); vW = root; vTone = mix(0.80, 1.17, up) * mix(0.86, 1.14, look.y);
+        vRoot = uVPa * vec4(root, 1.0); vW = root; vTone = mix(0.62, 1.22, up) * mix(0.82, 1.18, look.y);
         gl_Position = projectionMatrix * v;
       }`,
     fragmentShader: `
-      uniform sampler2D tA, tAoff; uniform float uLamp, uHasOff; varying vec4 vRoot; varying vec3 vW; varying float vTone;
+      varying vec4 vRoot; varying vec3 vW, vN, vDye; varying float vTone;
       ${RELIGHT}
-      void main(){
-        vec2 u = vRoot.xy / vRoot.w * 0.5 + 0.5; vec3 c = texture2D(tA, u).rgb;
-        if (uHasOff > 0.5 && uLamp < 0.999) c = mix(texture2D(tAoff, u).rgb, c, uLamp);
-        gl_FragColor = vec4(relight(c, vW, vec3(0.0, 0.0, 1.0), 1.0) * vTone, 1.0);
+      ${LAMPLIGHT}
+      ${LOWLIGHT}
+      void main(){ gl_FragColor = vec4(lowLight(vDye * vTone, vRoot.xy / vRoot.w * 0.5 + 0.5, vW, normalize(vN), uLampOn), 1.0);
       }`,
     side: THREE.DoubleSide,
   })

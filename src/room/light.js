@@ -25,8 +25,8 @@ export const light = {
   tSun: { value: null },
   uScr: { value: new THREE.Vector4() }, // monitor glass: centre x, y, half width, half height
   uScrZ: { value: 0 },
-  tBear: { value: null }, // outline of the bear, fur included, as the chair render sees it
   uFlameP: { value: new THREE.Vector3() },
+  uLampOn: { value: 1 }, // the desk lamp
   uFlash: { value: 0 }, // the camera's flash going off, where it is and which way it points
   uFlashP: { value: new THREE.Vector3() },
   uFlashD: { value: new THREE.Vector3(0, 0, 1) },
@@ -34,7 +34,7 @@ export const light = {
 }
 
 export const RELIGHT = /* glsl */ `
-  uniform float uDay, uSky, uNight, uShade, uWinZ, uFlame, uScrZ; uniform vec4 uScr; uniform vec2 uGap; uniform float uFlash; uniform vec3 uFlashP, uFlashD; uniform vec3 uSunDir, uFlameP; uniform vec4 uWin; uniform mat4 uVPs; uniform sampler2D tSun, tBear;
+  uniform float uDay, uSky, uNight, uShade, uWinZ, uFlame, uScrZ; uniform vec4 uScr; uniform vec2 uGap; uniform float uFlash; uniform vec3 uFlashP, uFlashD; uniform vec3 uSunDir, uFlameP; uniform vec4 uWin; uniform mat4 uVPs; uniform sampler2D tSun;
   uniform float uClock, uNoon, uFairy, uFairyTint; uniform vec4 uSunAt; uniform vec2 uMoonAt; uniform sampler2D tMoon; uniform vec3 uBulb[33], uBulbC[33];
   const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
   // x: sun reaching this spot with the curtains open, y: with the curtains where they are now
@@ -149,10 +149,7 @@ export const RELIGHT = /* glsl */ `
     }
     return col;
   }
-  // fur: 1 inside the bear. Its fur was rendered but is not in the mesh, so the shapes under it say nothing true about
-  // the light on it: it keeps the light and shade of the picture and is only made brighter or darker as a whole.
-  vec3 relight(vec3 c, vec3 p, vec3 n, float fur){
-    n = normalize(mix(n, vec3(0.35, 0.45, 0.82), fur)); p = mix(p, vec3(0.74, 0.88, -0.39), fur);
+  vec3 relight(vec3 c, vec3 p, vec3 n){
     // the monitor was rendered showing a blue sky, which left a blue glow on the plastic round the glass: make it neutral
     vec2 dd = abs(p.xy - uScr.xy) - uScr.zw;
     float rim = (1.0 - smoothstep(0.012, 0.03, max(dd.x, dd.y))) * (1.0 - smoothstep(0.03, 0.06, abs(p.z - uScrZ)));
@@ -160,12 +157,12 @@ export const RELIGHT = /* glsl */ `
     c = fairy(c, p);
     vec3 w = vec3((uWin.x + uWin.y) * 0.5, (uWin.z + uWin.w) * 0.5, uWinZ + 0.1) - p; // light spilling in from the whole window
     float spill = (0.45 + 0.55 * max(dot(n, normalize(w)), 0.0)) / (0.35 + dot(w, w) * 0.55);
-    vec2 sun = sunlit(p, n) * (1.0 - fur);
+    vec2 sun = sunlit(p, n);
     sun.y *= 1.0 - uNight; float shade = max(uShade, uNight);
     // the sunset is part of the picture, so closed curtains and nightfall have to take it back out again
     bool pane = abs(p.z - uWinZ + 0.05) < 0.002 && abs(n.z) > 0.9;
     bool bulb = p.z > -0.80 && p.z < -0.762 && p.y > 1.13 && p.y < 1.4 && p.x < 0.6 && min(c.r, min(c.g, c.b)) > 0.45;   // it makes its own light
-    if (!pane && !bulb) c *= mix(vec3(1.0), vec3(0.42, 0.30, 0.20), smoothstep(0.0, 0.45, sun.x - sun.y)) * (1.0 - 0.82 * shade * smoothstep(0.35, 1.5, spill) * (1.0 - 0.45 * fur));
+    if (!pane && !bulb) c *= mix(vec3(1.0), vec3(0.42, 0.30, 0.20), smoothstep(0.0, 0.45, sun.x - sun.y)) * (1.0 - 0.82 * shade * smoothstep(0.35, 1.5, spill));
     float l = dot(c, LUMA);
     // the pane itself carries the view: it sits 5 cm into the wall
     bool outside = pane;
@@ -184,6 +181,15 @@ return outdoors(far);
     vec3 col = mix(eve, day, uDay);
     if (!outside) col += sparks(alb, p, n);
     return col;
+  }`
+
+// The desk lamp, for things that are not in lower.webp: what its shade lets through, down and to the front.
+export const LAMPLIGHT = /* glsl */ `
+  uniform float uLampOn;
+  const vec3 LAMP_AT = vec3(-0.39966, 1.0815, -0.29415), LAMPCOLOR = vec3(0.180, 0.112, 0.052), AMBIENT = vec3(0.300, 0.150, 0.066);
+  float lampAt(vec3 p, vec3 n){
+    vec3 d = LAMP_AT - p; float d2 = dot(d, d); d /= sqrt(d2);
+    return max(dot(n, d), 0.0) * smoothstep(0.30, 0.62, dot(-d, normalize(vec3(0.34, -0.84, 0.42)))) / (d2 + 0.004);
   }`
 
 // What the sun sees. The window pane and everything beyond it are clipped away first, or they would block it.

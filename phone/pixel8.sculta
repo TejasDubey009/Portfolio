@@ -1,0 +1,30 @@
+units("mm")
+# Pixel 8: 150.5 x 70.8 x 8.9, 11.9 at the camera bar. It lies on its screen: z=0 is the glass, the back looks up, +y is the top.
+W = 70.8
+L = 150.5
+T = 8.9
+R = 12.2
+BY = 45.6
+BH = 19.6
+def ring(d=0) = rect2d(W-2*d, L-2*d, r=R-d, segs=14)
+body = loft([(0.0, ring(2.0)), (0.35, ring(1.05)), (0.9, ring(0.42)), (1.7, ring(0.08)), (2.6, ring(0)), (6.3, ring(0)), (7.2, ring(0.08)), (8.0, ring(0.42)), (8.55, ring(1.05)), (T, ring(2.0))]) | mat("satin", color=(0.02,0.02,0.02))
+def slice(d=0) = rect2d(W+0.5-2*d, 16.0-2*d, at=(0, 3.9), r=5.2-d, segs=14)
+_b = loft([(-BH/2, slice(1.3)), (-BH/2+0.12, slice(0.86)), (-BH/2+0.38, slice(0.44)), (-BH/2+0.80, slice(0.14)), (-BH/2+1.35, slice(0)), (BH/2-1.35, slice(0)), (BH/2-0.80, slice(0.14)), (BH/2-0.38, slice(0.44)), (BH/2-0.12, slice(0.86)), (BH/2, slice(1.3))]) | rot(90, 0, 0)
+bar = _b | cut(box(200, 60, 40, at=(0,0,-16.6))) | cut(extrude2d(slot2d(38.2, 13.4, at=(-9.0,0), segs=24), 11.55, 13.0)) | move(0, BY, 0) | mat("bar", color=(0.03,0.03,0.03))
+pill = extrude2d(slot2d(37.9, 13.1, at=(-9.0, BY), segs=24), 11.0, 11.86) | mat("glass", color=(0.01,0.01,0.01))
+rims = [torus(5.35, 0.34, segs=48, rings=10, at=(-20.4, BY, 11.88)), torus(5.35, 0.34, segs=48, rings=10, at=(-5.4, BY, 11.88))] | mat("rim", color=(0.1,0.1,0.1))
+inner = [torus(3.3, 0.2, segs=40, rings=8, at=(-20.4, BY, 11.86)), torus(3.1, 0.2, segs=40, rings=8, at=(-5.4, BY, 11.86))] | mat("inner", color=(0.05,0.05,0.05))
+lens = [sphere(4.4, segs=40, rings=20) | scale(0.62,0.62,0.11) | move(-20.4, BY, 11.84), sphere(4.4, segs=40, rings=20) | scale(0.58,0.58,0.11) | move(-5.4, BY, 11.84)] | mat("lens", color=(0.02,0.03,0.08))
+flashring = cyl(3.1, 0.5, segs=40, at=(18.6, BY, 11.72)) | mat("rim", color=(0.1,0.1,0.1))
+flash = sphere(2.6, segs=36, rings=18) | scale(1,1,0.14) | move(18.6, BY, 11.95) | mat("flash", color=(0.9,0.85,0.65))
+mic = cyl(0.55, 0.3, segs=16, at=(26.2, BY, 11.8)) | mat("glass", color=(0.01,0.01,0.01))
+# the bumper: a soft black frame, open over the camera bar and over the picture
+def hull(d=0) = rect2d(W+3.4+2*d, L+3.4+2*d, r=R+1.7+d, segs=14)
+_hull = loft([(-0.9, hull(-1.5)), (-0.55, hull(-0.75)), (0.1, hull(-0.2)), (1.2, hull(0)), (7.4, hull(0)), (8.5, hull(-0.2)), (9.2, hull(-0.75)), (9.6, hull(-1.6))])
+_room = extrude2d(rect2d(W+0.3, L+0.3, r=R+0.15, segs=14), -3, 8.9)
+_low = extrude2d(rect2d(63.2, 103.2, at=(0, -18.35), r=8.6, segs=14), 8.0, 13)
+_high = extrude2d(rect2d(63.2, 13.6, at=(0, 65.2), r=5.6, segs=12), 8.0, 13)
+_gap = extrude2d(rect2d(W+20, BH+1.6, at=(0, BY), r=0.6, segs=6), 5.4, 14)
+bumper = _hull | cut(_room) | cut(_low) | cut(_high) | cut(_gap) | mat("rubber", color=(0.03,0.03,0.03))
+panel = [extrude2d(rect2d(63.0, 103.0, at=(0, -18.35), r=8.5, segs=14), 8.80, 9.0), extrude2d(rect2d(63.0, 13.4, at=(0, 65.2), r=5.5, segs=12), 8.80, 9.0)] | mat("panel", color=(0.05,0.05,0.05))
+keys = [box(1.3, 11.4, 2.5, at=(-37.35, 21.5, 4.7)) | bevel("all", 0.45, segs=3), box(1.3, 21.0, 2.5, at=(-37.35, -2.5, 4.7)) | bevel("all", 0.45, segs=3)] | mat("rubber", color=(0.03,0.03,0.03))

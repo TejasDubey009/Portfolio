@@ -4,7 +4,8 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { light } from './light'
 import { createClock } from './clock'
-import { createGlobe, createBackpack, createCameraKit, createToys } from './models'
+import { createStudio, createKeys, createMouse, createCameraBody, createCube, createPage, createHeadphones, createPhone, createPencil, createBow } from './desk'
+import { createGlobe, createBackpack, createCameraKit, createToys, createChair, createLift, createFlowers } from './models'
 import { createFlame, createSparks, wander } from './flame'
 
 const at = (x, y, z) => new THREE.Vector3(x, z, -y) // Blender (z up) -> three (y up)
@@ -179,7 +180,7 @@ const flameMat = createFlame()
 
   // ---- digital clock, in the gap between the monitor and the tower
   const clock = createClock(std, contactShadow)
-  clock.group.position.copy(at(0.2755, 0.372, 0.7605))
+  clock.group.position.copy(at(0.385, 0.405, 0.8605)) // on the small computer
 
   // ---- globe and school bag
   const globe = createGlobe(contactShadow), bag = createBackpack(contactShadow)
@@ -189,8 +190,11 @@ const flameMat = createFlame()
   bag.group.rotation.y = 0.5
 
   const kit = createCameraKit() // the camera's flash and lens
-  const toys = createToys()
-  scene.add(lighter, keys, hourglass, clock.group, globe.group, bag.group, kit.group, toys.group)
+  const studio = createStudio(at(0.385, 0.42, 0.7602)), keyboard = createKeys(at(-0.02, 0.142, 0.7602)), mouse = createMouse(at(0.470, 0.140, 0.7602), -0.10), camera = createCameraBody()
+  const page = createPage(at(-0.6, 0.19, 0.7793), 0.25), headphones = createHeadphones(at(0.700, 0.112, 0.7602), 0), phone = createPhone(at(0.405, 0.225, 0.7602), -0.2)
+  const cubes = [createCube(at(-0.330, 0.330, 0.7602), 0.12, 7), createCube(at(-0.638, 0.386, 0.7602), 0.35, 23)]
+  const toys = createToys(), chair = createChair(), flowers = createFlowers(contactShadow)
+  scene.add(lighter, keys, hourglass, clock.group, globe.group, bag.group, kit.group, toys.group, chair.group, createLift(), flowers, studio.group, keyboard.group, mouse.group, camera.group, ...cubes, page, headphones, phone.group, createPencil(at(0.221, 0.063, 0.7634), at(0.359, 0.137, 0.7634)), createBow())
   scene.updateMatrixWorld(true)
   flame.getWorldPosition(light.uFlameP.value)
   light.uFlameP.value.y -= 0.035 // the brightest part, not the middle of the picture it is drawn on
@@ -198,11 +202,21 @@ const flameMat = createFlame()
 
   const box = (o, grow = 0.012) => new THREE.Box3().setFromObject(o).expandByScalar(grow)
   const targets = [
-    { k: 'lighter', box: box(body, 0.02), o: lighter },
+    { k: 'lighter', box: box(body, 0.004), o: lighter },
     { k: 'keys', box: box(keys, 0.012), o: keys },
     { k: 'hourglass', box: box(turn, 0.01), o: hourglass },
     { k: 'globe', box: box(globe.group, 0.004), o: globe.group },
     { k: 'camera', box: box(kit.group.children.at(-1).children[0], 0.004), o: kit.group },
+    { k: 'studio', box: box(studio.body, 0), o: studio.group },
+    { k: 'keyboard', box: box(keyboard.tray, 0.002), o: keyboard.group },
+    { k: 'mouse', box: box(mouse.shell, 0.002), o: mouse.group },
+    { k: 'camera', box: box(camera.group, 0), o: camera.group },
+    ...cubes.map((o) => ({ k: 'cube', box: box(o, 0), o })),
+    { k: 'headphones', box: box(headphones, 0), o: headphones },
+    { k: 'phone', box: phone.box, o: phone.group },
+    { k: 'mags', box: box(page, 0.002), o: page },
+    { k: 'chair', box: box(chair.top, 0).expandByVector(new THREE.Vector3(-0.09, 0, -0.09)), o: chair.group, exact: true },
+    { k: 'plant', box: new THREE.Box3(new THREE.Vector3(1.37, 0.95, -0.78), new THREE.Vector3(1.52, 1.32, -0.64)), o: flowers },
     { k: 'toybox', box: box(toys.group, 0), o: toys.group },
     { k: 'backpack', box: box(bag.group.children[1], 0.004), o: bag.group },
     { k: 'clock', box: box(clock.body, 0.004), o: clock.group },
@@ -212,7 +226,7 @@ const flameMat = createFlame()
   const tint = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1)
   const POUR = 24 // seconds for the sand to run through
   return {
-    targets, std, contactShadow, globe, bag, kit, toys,
+    targets, std, contactShadow, globe, bag, kit, toys, chair,
     get lit() { return lit },
     toggleLighter() {
       lit = !lit
@@ -229,6 +243,7 @@ const flameMat = createFlame()
       globe.update(dt)
       kit.update(dt)
       toys.update(t, dt)
+      chair.update(dt)
       bag.update(t, dt)
       sky.intensity = 0.5 + day * 1.6
       sky.color.set('#ffb26b').lerp(WHITE, day)

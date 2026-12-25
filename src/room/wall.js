@@ -64,15 +64,6 @@ const blank = (g, h) => {
   line(g, 'rgba(90,75,50,.16)', 0.8, () => g.rect(0, 0, 100, h))
 }
 
-const label = (text, size) => (g, h) => {
-  paper(g, h, '#3a352c')
-  g.fillStyle = '#f3ead6'
-  g.font = `700 ${h * size}px ${SANS}`
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  g.fillText(text, 50, h * 0.54)
-}
-
 // x, y, z and size in the render's own metres; turn is clockwise as seen from the chair; flat lies on a surface.
 // lit is how bright the spot is in the evening and by day, compared with the wall.
 const poster = (n, at, fix) => ({ ...at, lit: PICTURES[n] ? [1.8, 1.12] : undefined, draw: space(n, fix) })
@@ -85,12 +76,18 @@ const PRINTS = [
   poster(6, { x: 0.19, z: 1.405, w: 0.15, h: 0.1875, turn: 0.04 }),
   poster(7, { x: 0.43, z: 1.405, w: 0.16, h: 0.2, turn: 0.05 }),
   poster(8, { x: -0.74, z: 1.212, w: 0.17, h: 0.2125, turn: -0.08 }),
-  { x: -0.6, y: 0.19, z: 0.7793, w: 0.2, h: 0.25, turn: -0.25, flat: true, lit: [2.7, 1.12], draw: blank },
   { x: -0.2, y: 0.52, z: 0.0825, w: 0.19, h: 0.26, turn: -0.1, flat: true, lit: [0.3, 0.5], draw: blank },
-  { x: -0.245, y: 0.3185, z: 0.94, w: 0.057, h: 0.083, turn: 0.12, lit: [1.5, 1], draw: blank },
-  { x: -0.18, y: 0.327, z: 0.8475, w: 0.056, h: 0.017, draw: label('tejaswi', 0.72) },
-  { x: 0.42, y: 0.2965, z: 1.163, w: 0.082, h: 0.015, draw: label('TD-486 TURBO', 0.62) },
 ]
+
+const note = (colour) => (g, h) => {
+  g.fillStyle = colour
+  g.fillRect(0, 0, 100, h)
+  const f = g.createLinearGradient(0, 0, 0, h)
+  f.addColorStop(0, 'rgba(60,40,10,.10)'); f.addColorStop(0.22, 'rgba(60,40,10,0)'); f.addColorStop(1, 'rgba(255,255,255,.14)')
+  g.fillStyle = f
+  g.fillRect(0, 0, 100, h)
+}
+PRINTS.push({ x: 0.355, z: 1.095, w: 0.092, h: 0.092, turn: 0.05, draw: note('#e9c65a') }, { x: 0.475, z: 1.045, w: 0.092, h: 0.092, turn: -0.07, draw: note('#e79a8d') })
 
 export function createWall(scene, anisotropy) {
   const waits = []

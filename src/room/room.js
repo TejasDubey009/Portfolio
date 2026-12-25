@@ -23,6 +23,7 @@ import { createPapers } from './papers';
 import { createFur } from './fur';
 import { LOWER, markSurfaces, patterns } from './lower';
 import { createBoombox } from './models';
+import { createScreen } from './desk';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import './room.css';
 
@@ -69,11 +70,10 @@ function loadTex(url) {
 const draco = new DRACOLoader();
 const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
 let texLower;
-const [meta, gltf, texA, texBear] = await Promise.all([
+const [meta, gltf, texA] = await Promise.all([
   fetch('/room/room.json').then((r) => r.json()).then((m) => { prog.meta = 1; showP(); return m; }),
   gltfLoader.loadAsync('/room/room.glb', (e) => { if (e.total) { prog.glb = e.loaded / e.total; showP(); } }).then((g) => { prog.glb = 1; showP(); return g; }),
   loadTex(file('projA.webp')).then((t) => { prog.a = 1; showP(); return t; }),
-  texLoader.loadAsync('/room/bear.png'),
   loadTex(file('lower.webp')).then((t) => { t.colorSpace = THREE.NoColorSpace; texLower = t; }),
   loadTex('/room/moon.webp').then((t) => { t.colorSpace = THREE.NoColorSpace; light.tMoon.value = t; }),
 ]);
@@ -85,28 +85,26 @@ function projector(c) {
   return { cam, vp: new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse) };
 }
 const PN = 0.1, PF = 14;
-const projA = projector(meta.camA), projB = projector(meta.camB);
-light.tBear.value = texBear;
+const projA = projector(meta.camA);
 const roomMat = new THREE.ShaderMaterial({
-  uniforms: { ...light, ...patterns(renderer, PHONE), tLower: { value: texLower }, uHasLower: { value: 1 }, tA: { value: texA }, tAoff: { value: texA }, tB: { value: texA }, uVPa: { value: projA.vp }, uVPb: { value: projB.vp }, tDa: { value: null }, tDb: { value: null },
-              uCa: { value: projA.cam.position.clone() }, uCb: { value: projB.cam.position.clone() },
-              uMixB: { value: 0 }, uHasB: { value: 0 }, uLamp: { value: 1 }, uHasOff: { value: 0 },
-              tV: { value: null }, uFilm: { value: 0 }, uScale: { value: new THREE.Vector2(1, 1) }, uRes: { value: new THREE.Vector2(1, 1) },
+  uniforms: { ...light, ...patterns(renderer, PHONE), tLower: { value: texLower }, uHasLower: { value: 1 }, tA: { value: texA }, tAoff: { value: texA }, uVPa: { value: projA.vp }, tDa: { value: null },
+              uCa: { value: projA.cam.position.clone() },
+              uLamp: light.uLampOn, uHasOff: { value: 0 },
               uB0: { value: 0.004 }, uBs: { value: 1.1 } },
   vertexShader: `
     attribute vec4 surf; varying vec4 vSurf;
-    uniform mat4 uVPa, uVPb; varying vec4 vPa, vPb; varying vec3 vW, vN;
-    void main(){ vSurf = surf; vN = normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vPa = uVPa * w; vPb = uVPb * w; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    uniform mat4 uVPa; varying vec4 vPa; varying vec3 vW, vN;
+    void main(){ vSurf = surf; vN = normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vPa = uVPa * w; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: `
-    uniform sampler2D tA, tAoff, tB, tDa, tDb; uniform float uMixB, uHasB, uLamp, uHasOff, uFilm, uB0, uBs;
-    uniform sampler2D tV; uniform vec3 uCa, uCb; uniform vec2 uScale, uRes; varying vec4 vPa, vPb; varying vec3 vW, vN;
+    uniform sampler2D tA, tAoff, tDa; uniform float uLamp, uHasOff, uB0, uBs;
+    uniform vec3 uCa; varying vec4 vPa; varying vec3 vW, vN;
     ${RELIGHT}
     ${LOWER}
     // Surfaces are never perfectly even. This is a fine, colourless unevenness that averages out to nothing and only
     // appears once the view is close enough to show it; without it a magnified picture just looks soft.
-    float grain(vec3 p, float fur){
+    float grain(vec3 p){
       float near = 1.0 - smoothstep(0.00035, 0.0009, length(fwidth(p))); if (near <= 0.0 || abs(p.z - uWinZ + 0.05) < 0.002) return 1.0;
-      vec2 q = p.xy * 760.0 + p.z * vec2(410.0, 760.0); return 1.0 + near * (1.0 - fur) * ((vnoise(q) - 0.5) * 0.085 + (vnoise(q * 2.7 + 9.1) - 0.5) * 0.06);
+      vec2 q = p.xy * 760.0 + p.z * vec2(410.0, 760.0); return 1.0 + near * ((vnoise(q) - 0.5) * 0.085 + (vnoise(q * 2.7 + 9.1) - 0.5) * 0.06);
     }
     float lin(float d){ return (2.0 * ${PN.toFixed(2)} * ${PF.toFixed(1)}) / (${(PF + PN).toFixed(2)} - (d * 2.0 - 1.0) * ${(PF - PN).toFixed(2)}); }
     // how much depth slack a surface needs: more when the projector sees it at a grazing angle, hardly any when face-on
@@ -121,7 +119,7 @@ const roomMat = new THREE.ShaderMaterial({
       return step(fd, lin(far) + b) * step(fd, lin(near) + 0.012 + b * 2.0);
     }
     const vec3 WALL = vec3(0.09, 0.028, 0.002);   // the wall in shadow, when there is nothing beside a gap to borrow (halved in fill)
-    float inside(vec2 uv, float w){ vec2 e = smoothstep(vec2(0.0), vec2(0.02), uv) * smoothstep(vec2(0.0), vec2(0.02), 1.0 - uv); return e.x * e.y * step(0.0, w); }
+    float inside(vec2 uv, float w){ vec2 e = smoothstep(vec2(0.0), vec2(0.004), uv) * smoothstep(vec2(0.0), vec2(0.004), 1.0 - uv); return e.x * e.y * step(0.0, w); }
     // a spot neither camera could see (it was hidden behind something): borrow the picture from just beside the thing in the way
     vec3 fill(sampler2D tex, sampler2D tex2, float k2, sampler2D dm, vec2 uv, float fd, vec3 fallback){
       vec3 acc = vec3(0.0); float n = 0.0;
@@ -139,60 +137,32 @@ const roomMat = new THREE.ShaderMaterial({
       return n > 0.0 ? acc / n : fallback * 0.5;
     }
     void main(){
-      vec2 ua = vPa.xy / vPa.w * 0.5 + 0.5, ub = vPb.xy / vPb.w * 0.5 + 0.5;
+      vec2 ua = vPa.xy / vPa.w * 0.5 + 0.5;
       vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
       float ina = inside(ua, vPa.w);
       vec3 ns = dot(vN, vN) > 0.1 ? normalize(vN) : n; if (dot(ns, n) < 0.0) ns = -ns;   // smooth normal, for light only
-      float fur = texture2D(tBear, ua).r * step(0.5, ina);
       // At rest by the chair the chair render is used untouched (see below), so none of the matching is needed.
       if (ina > 0.999 && distance(cameraPosition, uCa) < 0.04) {
         vec3 c = texture2D(tA, ua).rgb;
         if (uHasOff > 0.5 && uLamp < 0.999) c = mix(texture2D(tAoff, ua).rgb, c, uLamp);
-        vec4 low = lower(ua, ina, vW, ns, uLamp);   // where that covers all, the picture need not be worked out
-        gl_FragColor = vec4((low.a > 0.996 ? low.rgb : mix(relight(c, vW, ns, fur), low.rgb, low.a)) * grain(vW, fur), 1.0);
+        c = repaint(c); vec4 low = lower(ua, ina, vW, ns, uLamp);   // where that covers all, the picture need not be worked out
+        gl_FragColor = vec4((low.a > 0.996 ? low.rgb : mix(relight(c, vW, ns), low.rgb, low.a)) * grain(vW), 1.0);
         return;
       }
-      float inb = inside(ub, vPb.w) * uHasB;
-      float ia = ina * seen(tDa, ua, vPa.w, slack(n, uCa, vPa.w, ${(2 * Math.tan(meta.camA.fov * Math.PI / 360) / 2048).toFixed(6)})), ib = inb * seen(tDb, ub, vPb.w, slack(n, uCb, vPb.w, ${(2 * Math.tan(meta.camB.fov * Math.PI / 360) / 2048).toFixed(6)}));
+      float ia = ina * seen(tDa, ua, vPa.w, slack(n, uCa, vPa.w, ${(2 * Math.tan(meta.camA.fov * Math.PI / 360) / 2048).toFixed(6)}));
       vec2 ca2 = clamp(ua, 0.001, 0.999);
-      vec3 ca = texture2D(tA, ca2).rgb;
-      if (uHasOff > 0.5 && uLamp < 0.999) ca = mix(texture2D(tAoff, ca2).rgb, ca, uLamp);
-      vec3 cb = texture2D(tB, clamp(ub, 0.001, 0.999)).rgb;
-      vec3 col;
-      if (uFilm > 0.5) {
-        // Mid-move, the film fills only what neither still picture can see; everything else keeps the sharp stills.
-        // Video pixels arrive display-encoded and the scene is worked in linear light, so they are decoded here.
-        vec3 v = texture2D(tV, clamp(0.5 + (gl_FragCoord.xy / uRes - 0.5) * uScale, 0.0, 1.0)).rgb;
-        v = mix(v / 12.92, pow((v + 0.055) / 1.055, vec3(2.4)), step(0.04045, v));
-        // A surface a still saw almost edge-on is smeared there, so the film is the better source for it.
-        ia *= smoothstep(0.12, 0.35, abs(dot(n, normalize(uCa - vW)))); ib *= smoothstep(0.12, 0.35, abs(dot(n, normalize(uCb - vW))));
-        // Half-way through, the film's own wall is black (a fault in the render): there, borrow from just beside the gap.
-        if (ia + ib < 0.99 && dot(v, LUMA) < 0.01) {
-          bool useB = inb > 0.5 && (uMixB > 0.5 || ina < 0.02);
-          vec3 near = useB ? fill(tB, tB, 1.0, tDb, ub, vPb.w, WALL) : fill(tA, tAoff, uHasOff > 0.5 ? uLamp : 1.0, tDa, ua, vPa.w, WALL);
-          v = mix(near, v, smoothstep(0.004, 0.01, dot(v, LUMA)));
-        }
-        col = mix(v, mix(ca, cb, ib * max(uMixB, 1.0 - ia)), clamp(ia + ib, 0.0, 1.0));
-      } else if (ia + ib < 0.02) {
-        if (inb > 0.5 && (uMixB > 0.5 || ina < 0.02)) col = fill(tB, tB, 1.0, tDb, ub, vPb.w, cb);
-        else if (ina > 0.02) col = fill(tA, tAoff, uHasOff > 0.5 ? uLamp : 1.0, tDa, ua, vPa.w, ca);
-        else col = ca;
-      } else {
-        float wb = ib * max(uMixB, 1.0 - ia);
-        col = mix(ca, cb, wb);
-      }
-      // standing where a render was taken, that render is exactly right as it is: use it untouched (no seams at all from the chair or on the glass)
-      col = mix(col, ca, ina * (1.0 - smoothstep(0.04, 0.09, distance(cameraPosition, uCa))));
-      col = mix(col, cb, inb * uMixB * (1.0 - smoothstep(0.003, 0.02, distance(cameraPosition, uCb))));
-      vec4 low = lower(ua, ina, vW, ns, uLamp);
-      gl_FragColor = vec4((low.a > 0.996 ? low.rgb : mix(relight(col, vW, ns, fur), low.rgb, low.a)) * grain(vW, fur), 1.0);
+      vec3 col = texture2D(tA, ca2).rgb;
+      if (uHasOff > 0.5 && uLamp < 0.999) col = mix(texture2D(tAoff, ca2).rgb, col, uLamp);
+      if (ia < 0.02 && ina > 0.02) col = fill(tA, tAoff, uHasOff > 0.5 ? uLamp : 1.0, tDa, ua, vPa.w, col);
+      col = repaint(col); vec4 low = lower(ua, ina, vW, ns, uLamp);
+      gl_FragColor = vec4((low.a > 0.996 ? low.rgb : mix(relight(col, vW, ns), low.rgb, low.a)) * grain(vW), 1.0);
     }`,
   side: THREE.DoubleSide,
 });
 
 // ---------------------------------------------------------------- CRT screen (canvas → texture → tube shader)
-const scr = document.createElement('canvas'); scr.width = 2048; scr.height = 1536;
-const g = scr.getContext('2d'); g.scale(2, 2);   // drawn in 1024 x 768 units
+const scr = document.createElement('canvas'); scr.width = 2048; scr.height = 1152;
+const g = scr.getContext('2d'); g.scale(2, 2);   // drawn in 1024 x 576 units
 const scrTex = new THREE.CanvasTexture(scr); scrTex.colorSpace = THREE.SRGBColorSpace; scrTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 const desk = new Image(); desk.src = '/room/screen.jpg';
 let power = 0, bootT = -1, still = false;   // still: the picture has settled, so the texture need not be sent again
@@ -208,21 +178,21 @@ function drawScreen(dt = 0.016) {
   const settled = bootT > 4.2 && !saver && desk.complete;
   if (settled && still) return;
   still = settled; scrTex.needsUpdate = true;
-  g.fillStyle = '#0b0b0d'; g.fillRect(0, 0, 1024, 768);
+  g.fillStyle = '#0b0b0d'; g.fillRect(0, 0, 1024, 576);
   if (bootT < 0) return;
   if (saver && bootT > 4) {
     sv.x += sv.vx * dt; sv.y += sv.vy * dt;
     if (sv.x < 30 || sv.x > 600) { sv.vx *= -1; sv.x = Math.max(30, Math.min(600, sv.x)); }
-    if (sv.y < 150 || sv.y > 720) { sv.vy *= -1; sv.y = Math.max(150, Math.min(720, sv.y)); }
+    if (sv.y < 150 || sv.y > 530) { sv.vy *= -1; sv.y = Math.max(150, Math.min(530, sv.y)); }
     g.fillStyle = '#ffd9a0'; sign(150, sv.x, sv.y);
     return;
   }
   if (bootT < 3.4) {
-    g.fillStyle = '#fff'; sign(170, 512, 400, true);
-    g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(392, 500, 240, 6);
-    g.fillStyle = '#ff6a3d'; g.fillRect(392, 500, 240 * Math.min(1, bootT / 3), 6);
+    g.fillStyle = '#fff'; sign(170, 512, 312, true);
+    g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(392, 410, 240, 6);
+    g.fillStyle = '#ff6a3d'; g.fillRect(392, 410, 240 * Math.min(1, bootT / 3), 6);
   } else if (desk.complete && desk.naturalWidth) {
-    g.globalAlpha = Math.min(1, (bootT - 3.4) / 0.6); g.drawImage(desk, 0, 0, 1024, 768); g.globalAlpha = 1;
+    g.globalAlpha = Math.min(1, (bootT - 3.4) / 0.6); g.drawImage(desk, 0, 0, 1024, 576); g.globalAlpha = 1;
   }
 }
 const crtMat = new THREE.ShaderMaterial({
@@ -231,7 +201,7 @@ const crtMat = new THREE.ShaderMaterial({
   fragmentShader: `
     uniform sampler2D uTex; uniform float uPower; varying vec2 vUv;
     void main(){
-      vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+      vec2 uv = vUv;
       vec3 col = texture2D(uTex, uv).rgb;
       float open = smoothstep(0.0, 1.0, uPower);
       float band = 1.0 - smoothstep(open * 0.5, open * 0.5 + 0.004, abs(uv.y - 0.5));
@@ -246,7 +216,7 @@ const crtMat = new THREE.ShaderMaterial({
 // stores positions). The first two are found by where they stand; the globe and the bag touch other things, so theirs are
 // the runs of triangles they were saved as.
 const GONE = [[[0.951, 0.656, 0.946], [1.109, 0.784, 1.08]], [[0.2215, 0.362, 0.755], [0.3285, 0.478, 0.868]]];   // trophy, box of floppies
-const GONE_RUNS = [[28753, 35410], [161740, 161747], [9050, 11928], [161794, 161796], [5687, 9050], [161796, 161805], [35410, 38617], [161731, 161740], [11928, 12894], [161792, 161794]];   // globe, bag, robot, radio, what was in the box
+const GONE_RUNS = [[15470, 21094], [161758, 161785], [21094, 21701], [109029, 110749], [102431, 103647], [115798, 115810], [28753, 35410], [161740, 161747], [9050, 11928], [161794, 161796], [5687, 9050], [161796, 161805], [35410, 38617], [161731, 161740], [11928, 12894], [161792, 161794], [45922, 48809], [96540, 100776], [150737, 150785], [161678, 161692], [0, 1708], [26203, 27005], [90662, 92102], [100776, 101951], [108034, 108899], [110749, 115798], [127934, 150414], [161464, 161580], [161596, 161623], [161626, 161629], [161638, 161639], [161747, 161749], [161812, 161813]];   // globe, bag, robot, radio, what was in the box, chair, plant, desk legs, computer, keyboard, camera, cubes
 function tidy(geo) {
   const p = geo.attributes.position, ix = geo.index.array, keep = [], where = new Uint8Array(p.count);
   for (let i = 0; i < p.count; i++) { const v = [p.getX(i), -p.getZ(i), p.getY(i)]; where[i] = 1 + GONE.findIndex(([lo, hi]) => v.every((c, k) => c > lo[k] && c < hi[k])); }
@@ -255,11 +225,11 @@ function tidy(geo) {
   markSurfaces(geo); geo.setIndex(keep); geo.deleteAttribute('uv');
   return toCreasedNormals(geo, 0.7);
 }
-let screenMesh = null, asSaved = null;
+let asSaved = null;
 const pickables = [];
 gltf.scene.traverse((o) => {
   if (!o.isMesh) return;
-  if (/screen/i.test(o.name) || /screen/i.test(o.parent?.name || '')) { o.material = crtMat; screenMesh = o; }
+  if (/screen/i.test(o.name) || /screen/i.test(o.parent?.name || '')) { o.visible = false; return; }   // the old monitor's glass
   else { o.material = roomMat; asSaved = { attributes: o.geometry.attributes, index: o.geometry.index.clone() }; o.geometry = tidy(o.geometry); }
   pickables.push(o);
 });
@@ -274,25 +244,15 @@ function depthFrom(cam) {
   scene.overrideMaterial = null;
   return rt.depthTexture;
 }
-roomMat.uniforms.tDa.value = depthFrom(projA.cam); roomMat.uniforms.tDb.value = depthFrom(projB.cam);
+roomMat.uniforms.tDa.value = depthFrom(projA.cam);
 const screenCenter = B(meta.screen.center), screenH = meta.screen.h;
-light.uScr.value.set(screenCenter.x, screenCenter.y, meta.screen.w / 2, screenH / 2); light.uScrZ.value = screenCenter.z;
-// a clean moulded edge round the glass: it hides the rim of the render, which glows with the light of another picture
-const EDGE_R = 0.006, edgeMat = new THREE.MeshBasicMaterial(), edgeInMat = new THREE.MeshBasicMaterial();
-function roundedRect(P, hw, hh, r) {
-  const p = new P(); p.moveTo(-hw + r, -hh); p.lineTo(hw - r, -hh); p.absarc(hw - r, -hh + r, r, -Math.PI / 2, 0); p.lineTo(hw, hh - r); p.absarc(hw - r, hh - r, r, 0, Math.PI / 2);
-  p.lineTo(-hw + r, hh); p.absarc(-hw + r, hh - r, r, Math.PI / 2, Math.PI); p.lineTo(-hw, -hh + r); p.absarc(-hw + r, -hh + r, r, Math.PI, Math.PI * 1.5); return p;
-}
-function edge(inner, outer, mat, z) {
-  const hw = meta.screen.w / 2, hh = screenH / 2, s = roundedRect(THREE.Shape, hw + outer, hh + outer, EDGE_R + outer);
-  s.holes.push(roundedRect(THREE.Path, hw + inner, hh + inner, EDGE_R + inner));
-  const m = new THREE.Mesh(new THREE.ShapeGeometry(s, 10), mat); m.position.copy(screenCenter); m.position.z += z; m.renderOrder = 2; scene.add(m); pickables.push(m); m.userData.screen = true;
-}
+light.uScr.value.set(0, -9, 0.1, 0.1);
+const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(meta.screen.w, screenH), crtMat); screenMesh.position.copy(screenCenter); screenMesh.position.z += 0.0004; scene.add(screenMesh); pickables.push(screenMesh);
+const mac = createScreen(screenCenter, meta.screen.w, screenH); mac.body.userData.screen = true; scene.add(mac.group); pickables.push(mac.body);
+const EDGE_R = 0.002;   // the corners of the glass
 
 
 // ---------------------------------------------------------------- sun, extra objects, prints
-edge(0, 0.0025, edgeInMat, 0.0008); edge(0.0025, 0.0095, edgeMat, 0.0012);
-const EDGE = { eve: new THREE.Color(0.135, 0.085, 0.042), day: new THREE.Color(0.52, 0.44, 0.33) };
 light.uSunDir.value.copy(B(meta.sunDir)).normalize();
 light.uWin.value.set(meta.window.x0, meta.window.x1, meta.window.z0, meta.window.z1);
 light.uWinZ.value = -meta.window.y;
@@ -365,44 +325,6 @@ const dustMat = new THREE.ShaderMaterial({
 }
 const fairy = createFairy(scene, meta.bulbs.map(B), props.std, DPR);
 
-// ---------------------------------------------------------------- the push-in as a short pre-rendered film
-// Moving between the two renders by re-projection always leaves thin seams where one thing passes in front of another.
-// So the move itself is 48 real Blender frames along the same camera path, played as a film behind the live extras
-// (screen, notes, fairy-light glow, dust), which stay in register because the page moves its camera along that path too.
-const PATH = { frames: 48, fps: 24, t0: Math.tan(36 * Math.PI / 180), t1: Math.tan(meta.camB.fov * Math.PI / 360) };
-let filming = false;
-const films = {};
-function loadFilm() {
-  if (films.in || CALM) return;
-  for (const dir of ['in', 'out']) {
-    const v = document.createElement('video');
-    v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto'; v.crossOrigin = 'anonymous';
-    v.src = file(`push-${dir}.mp4`); v.load();
-    const tex = new THREE.VideoTexture(v); tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = false; tex.minFilter = tex.magFilter = THREE.LinearFilter;
-    films[dir] = { v, tex, mt: 0, seen: false };
-  }
-}
-function startFilm(dir, rate) {
-  const f = films[dir];
-  if (!f || f.v.readyState < 3 || f.v.error) return null;
-  f.mt = 0; f.seen = false; f.failed = false;
-  try { f.v.currentTime = 0; f.v.playbackRate = rate; } catch { return null; }
-  if (f.v.requestVideoFrameCallback) {
-    const cb = (_, md) => { f.mt = md.mediaTime; f.seen = true; if (zoom && zoom.film === f) f.v.requestVideoFrameCallback(cb); };
-    f.v.requestVideoFrameCallback(cb);
-  }
-  const p = f.v.play(); if (p && p.catch) p.catch(() => { f.failed = true; });
-  return f;
-}
-function filmFrame(f) {   // which rendered frame is on screen right now
-  if (!f.v.requestVideoFrameCallback) { f.mt = f.v.currentTime; f.seen = f.v.currentTime > 0; }
-  return Math.max(0, Math.min(PATH.frames - 1, Math.round(f.mt * PATH.fps)));
-}
-function showFilm(f) {
-  const on = !!f;
-  if (filming === on) return;
-  filming = on; roomMat.uniforms.uFilm.value = on ? 1 : 0; if (on) roomMat.uniforms.tV.value = f.tex;
-}
 
 // ---------------------------------------------------------------- camera framing
 const camPos0 = B(meta.camA.pos), camUp = B(meta.camA.up), fwdA = B(meta.camA.fwd).normalize();
@@ -480,6 +402,9 @@ finish.render = (gl, to, from, ...rest) => {
 composer.addPass(finish);
 
 // ---------------------------------------------------------------- handwriting on the sticky notes
+// two sticky notes on the wall beside the screen
+const sticky = (x, z, turn, w = 0.092) => [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => [x + (a * Math.cos(turn) - b * Math.sin(turn)) * w / 2, 0.7912, z + (a * Math.sin(turn) + b * Math.cos(turn)) * w / 2]);
+const NOTES = [sticky(0.355, 1.095, -0.05), sticky(0.475, 1.045, 0.07)];
 const noteTex = [];
 function drawNote(i, text) {
   const n = noteTex[i]; if (!n) return;
@@ -498,8 +423,8 @@ function drawNote(i, text) {
   lines.forEach((l, k) => x.fillText(l, 128, y0 + k * lh));
   n.tex.needsUpdate = true; kick();
 }
-for (const n of meta.notes || []) {
-  const c = n.corners.map(B);                                   // TL, TR, BR, BL
+for (const i of (meta.notes || []).keys()) {
+  const c = NOTES[i].map(B);                                   // TL, TR, BR, BL
   const nrm = new THREE.Vector3().subVectors(c[1], c[0]).cross(new THREE.Vector3().subVectors(c[3], c[0])).normalize();
   if (nrm.dot(B(meta.camA.pos).sub(c[0])) < 0) nrm.negate();
   const geo = new THREE.BufferGeometry();
@@ -563,34 +488,35 @@ const ACT = {
   lighter: { tip: () => (props.lit ? 'Close the lighter' : 'Light the lighter'), run: () => { play(props.lit ? 'tap' : 'spark'); props.toggleLighter(); } },
   keys: { tip: 'Jingle the keys', run: () => { play('jingle'); props.jingle(); } },
   hourglass: { tip: 'Turn the hourglass', run: () => { if (props.turnOver()) play('flip'); } },
-  boombox: radioAct, headphones: radioAct, radio_play: { tip: () => (radio.on ? 'Pause' : 'Play'), run: () => radio.toggle() },
+  boombox: radioAct, headphones: say('Headphones', 'Do not disturb. Building.'), keyboard: say('Keyboard', 'Clack, clack, ship.', 'clunk'), mouse: say('Mouse', 'Still charging from underneath.'), studio: say('Mac Studio', 'Quiet. Doing the heavy lifting.'), radio_play: { tip: () => (radio.on ? 'Pause' : 'Play'), run: () => radio.toggle() },
   radio_next: { tip: 'Next song', run: () => radio.next() }, radio_prev: { tip: 'Previous song', run: () => radio.prev() },
   fairy: { tip: () => ({ on: fairy.colours ? 'Twinkle in colours' : 'Turn the string lights off', off: 'Turn the string lights on', twinkle: 'Turn the string lights off' })[fairy.mode], run: () => { play('switch'); fairy.next(); } },
   lanyard: open('About me', 'screen/#about'),
   note0: open('What I’m building now', 'screen/#cooking'),
   note1: open('Get in touch', 'screen/#contact'),
-  mags: say('Blank paper', 'The next idea goes here.', 'paper'),
+  mags: { tip: 'Save my resume', run: () => { play('paper'); getResume(); } },
+  phone: say('Pixel 8', 'On silent. Always.'),
   bear: say('Bear', 'Head of quality. Has never rejected a design.'),
   globe: { tip: 'Spin the globe', run: () => { play('tap'); props.globe.spin(); toast('Works from anywhere with wifi.'); } },
   robot: say('Robot', 'Beep. Build passed.', 'pen'),
   alarm: { tip: 'What time is it?', run: () => { play('tap'); toast(`It is ${time.text()}.`); } },
   mug: say('Mug', 'Empty. Must be launch week.'),
-  plant: say('Plant', 'Still alive. Mostly sunlight.', 'paper'),
+  plant: say('Tulips', 'Still alive. Mostly sunlight.', 'paper'),
+  chair: { tip: 'Spin the chair', run: () => { play('tap'); props.chair.spin(); kick(); toast('Raised for launch week.'); } },
   succulent: say('Succulent', 'Low maintenance, like good code.'),
   cube: say('Puzzle cube', 'Two sides done. Shipping the rest in v2.'),
   toybox: { tip: 'Toy box', run: () => { play('paper'); props.toys.nudge(); kick(); toast('Old prototypes live here.'); } },
   backpack: { tip: 'Backpack', run: () => { play('paper'); props.bag.nudge(); toast('Laptop, charger, spare charger.'); } },
-  paper1: readPaper('paper1'), paper2: readPaper('paper2'), paper3: readPaper('paper3'),
+  paper1: readPaper('paper1'), paper2: readPaper('paper2')
 };
 ['poster_destress', 'poster_ball', 'poster_reset', 'drawing0', 'drawing1', 'drawing4', 'drawing2', 'drawing3'].forEach((k, i) => {
   if (!PICTURES[i + 1]) ACT[k] = say(`Poster space ${i + 1}`, `Space ${i + 1} is free: save a picture as posters/${i + 1}.jpg`, 'paper');
 });
 for (let i = 0; i < 4; i++) ACT['car' + i] = say('Toy car', 'Vroom.', 'clunk');
-for (const k of Object.keys(meta.hot)) if (/^floppy[0-4]/.test(k)) ACT[k] = { tip: 'Floppy disk: save my resume', run: getResume };
 const hotBoxes = [];
 function addHot(k, box) { const s = box.getSize(new THREE.Vector3()); hotBoxes.push({ k, box, vol: s.x * s.y * s.z }); }
 const boxOf = (b) => new THREE.Box3(new THREE.Vector3(b[0][0], b[0][2], -b[1][1]), new THREE.Vector3(b[1][0], b[1][2], -b[0][1]));
-for (const [k, b] of Object.entries(meta.hot)) if (ACT[k] && k !== 'robot') addHot(k, boxOf(b).expandByScalar(0.012));
+for (const [k, b] of Object.entries(meta.hot)) if (ACT[k] && k !== 'robot' && k !== 'plant') addHot(k, boxOf(b).expandByScalar(0.012));
 for (const b of meta.bulbs) addHot('fairy', new THREE.Box3().setFromCenterAndSize(B(b), new THREE.Vector3(0.05, 0.05, 0.06)));
 props.targets.push({ k: 'fairy', box: new THREE.Box3().setFromObject(fairy.plate).expandByScalar(0.006), o: fairy.plate });
 addHot('window', boxOf([[0.8, 0.68, 1.0], [1.7, 0.95, 2.2]]));   // frame and glass
@@ -613,7 +539,7 @@ function pick(cx, cy) {
   if (papers.reading) return null;
   ray.setFromCamera(new THREE.Vector2(cx / innerWidth * 2 - 1, -(cy / innerHeight * 2 - 1)), camera);
   const hit = ray.intersectObjects(pickFrom, false)[0], reach = hit ? hit.distance + 0.03 : Infinity;
-  const p = new THREE.Vector3(), prop = props.targets.find((o) => ray.ray.intersectBox(o.box, p) && p.distanceTo(ray.ray.origin) < reach);
+  const p = new THREE.Vector3(), prop = props.targets.find((o) => ray.ray.intersectBox(o.box, p) && p.distanceTo(ray.ray.origin) < reach && (!o.exact || ray.intersectObject(o.o, true)[0]?.distance < reach));   // exact: its box is mostly air
   if (prop) return prop.k;
   if (!hit) return null;
   if (hit.object === radio.screen) return radio.zone(hit.uv);
@@ -624,7 +550,7 @@ function pick(cx, cy) {
 }
 // A fingertip covers more than a small object does. When it lands on nothing in particular, the nearest small thing within
 // reach of it answers; just beside the computer, only one that is almost touched.
-const SMALL = ['clock', 'fairy', 'keys', 'lighter', 'hourglass', 'camera', 'lamp', 'alarm', 'cube', 'boombox', 'globe', 'paper1', 'paper2', 'paper3'], PLAIN = /^(window|curtain|poster|drawing|toybox|backpack|computer|note)/;
+const SMALL = ['clock', 'fairy', 'keys', 'lighter', 'hourglass', 'camera', 'lamp', 'alarm', 'cube', 'boombox', 'globe', 'phone', 'paper1', 'paper2'], PLAIN = /^(window|curtain|poster|drawing|toybox|backpack|computer|note)/;
 const targets = [...props.targets, ...hotBoxes].filter((o) => SMALL.includes(o.k)), corner3 = new THREE.Vector3();
 function pickTouch(x, y) {
   const direct = pick(x, y); if (direct && !PLAIN.test(direct)) return direct;
@@ -677,7 +603,7 @@ function loadOff() { return offReq || (offReq = loadTex(file('projA_off.webp')).
 function toggleLamp() { play('switch'); loadOff().then(() => { if (roomMat.uniforms.uHasOff.value) { lampTarget = lampTarget > 0.5 ? 0 : 1; kick(); } }); }
 
 // the same main objects for keyboard and screen-reader users
-const spoken = ['computer', 'window', 'curtain', 'clock', 'fairy', 'lamp', 'boombox', 'radio_next', 'camera', 'lighter', 'keys', 'hourglass', 'globe', 'paper1', 'paper2', 'paper3'].map((k) => {
+const spoken = ['computer', 'window', 'curtain', 'clock', 'fairy', 'lamp', 'boombox', 'radio_next', 'camera', 'lighter', 'keys', 'hourglass', 'globe', 'paper1', 'paper2'].map((k) => {
   const b = document.createElement('button'); b.type = 'button'; b.textContent = tipOf(k);
   b.addEventListener('click', () => act(k)); $('objects').append(b); return [k, b];
 });
@@ -691,7 +617,7 @@ const D2R = Math.PI / 180;
 function parkPose() {   // stand exactly where the close-up was rendered (so the picture is that render, untouched) and zoom the lens until the glass fills ~84% of the height
   const pos = B(meta.camB.pos), d = pos.distanceTo(screenCenter), sw = meta.screen.w;
   const small = Math.min(innerWidth, innerHeight) < 620;      // phones: let the glass fill as much of the display as it can
-  const th = Math.max((screenH / (small ? 0.94 : 0.84)) / 2 / d, (sw / (small ? 0.985 : 0.92)) / 2 / (d * camera.aspect));
+  const th = Math.max((screenH / (small ? 0.94 : 0.84)) / 2 / d, (sw / (small ? 0.985 : 0.954)) / 2 / (d * camera.aspect));
   return { pos, look: screenCenter.clone(), fov: 2 * Math.atan(th) / D2R };
 }
 function setFov(f) { camera.fov = f; camera.updateProjectionMatrix(); }
@@ -711,7 +637,7 @@ function placeCrt() {
   fitIframe(w, h);
 }
 // small glass (phones): run the site at a real desktop size and scale the picture down onto the tube, like a real CRT
-const VIRTUAL_W = 1024;
+const VIRTUAL_W = 1280;
 function fitIframe(w, h) {
   if (!iframe) return;
   if (w < 620) {
@@ -815,16 +741,14 @@ function enter(fast, target) {
   camera.up.copy(UP); setFov(p.fov); camera.position.copy(p.pos); camera.lookAt(p.look); camera.updateMatrixWorld(); placeCrt();
   camera.up.copy(su); setFov(sf); camera.position.copy(sp); camera.quaternion.copy(sq); camera.updateMatrixWorld();
   ensureIframe(target);
-  const f = startFilm('in', fast ? 2.4 : 1);
-  zoom = { t0: performance.now(), dur: CALM ? 1 : fast ? 800 : 2000, from: f ? camPos0.clone() : camera.position.clone(), fromLook: lookTarget.clone(), to: p.pos, toLook: p.look, upFrom: camUp.clone(), upTo: UP, fovFrom: roomFov(), fovTo: p.fov, dir: 'in', film: f };
+  zoom = { t0: performance.now(), dur: CALM ? 1 : fast ? 800 : 2000, from: camera.position.clone(), fromLook: lookTarget.clone(), to: p.pos, toLook: p.look, upFrom: camUp.clone(), upTo: UP, fovFrom: roomFov(), fovTo: p.fov, dir: 'in' };
   kick();
 }
 function leave() {
   if (zoom || !zoomed) return;
   iframe.blur(); crt.inert = true; lastInput = performance.now();
   zoomed = false; document.body.classList.remove('zoomed'); crt.classList.remove('on'); radio.volume = 0.55;
-  const f = startFilm('out', 1.3);
-  zoom = { t0: performance.now(), dur: CALM ? 1 : 1500, from: camera.position.clone(), fromLook: screenCenter.clone(), to: camPos0.clone(), toLook: lookTarget.clone(), upFrom: UP, upTo: camUp.clone(), fovFrom: camera.fov, fovTo: roomFov(), dir: 'out', film: f };
+  zoom = { t0: performance.now(), dur: CALM ? 1 : 1500, from: camera.position.clone(), fromLook: screenCenter.clone(), to: camPos0.clone(), toLook: lookTarget.clone(), upFrom: UP, upTo: camUp.clone(), fovFrom: camera.fov, fovTo: roomFov(), dir: 'out' };
   kick();
 }
 addEventListener('pointermove', (e) => {
@@ -934,11 +858,9 @@ addEventListener('resize', () => {
   kick();
 });
 // the close-up render streams in behind the scenes; the zoom uses it as soon as it is there
-loadTex(file('projB.webp')).then((t) => { roomMat.uniforms.tB.value = t; roomMat.uniforms.uHasB.value = 1; kick(); }).catch(() => {});
 setTimeout(loadOff, 4000);
-setTimeout(loadFilm, 1200);
 // load the site into the computer ahead of time, in a quiet moment, so the first move towards it does not stumble
-setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { if (!iframe) { if (!PHONE) Object.assign(crt.style, { width: '1000px', height: '750px' }); ensureIframe(); } }), 3500);
+setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { if (!iframe) { if (!PHONE) Object.assign(crt.style, { width: '1280px', height: '720px' }); ensureIframe(); } }), 3500);
 
 // Away from the tab, the title says so; it returns with you.
 const pageTitle = document.title;
@@ -976,7 +898,7 @@ function frame(now) {
   if (pendingMove && now - pickedAt > 40) { pickedAt = now; setHover(pick(pendingMove[0], pendingMove[1]), pendingMove[0], pendingMove[1]); pendingMove = null; }
   keepPace(now - before, now);
   lampCur += (lampTarget - lampCur) * Math.min(1, dt * 14); if (Math.abs(lampTarget - lampCur) < 0.002) lampCur = lampTarget;
-  roomMat.uniforms.uLamp.value = lampCur;
+  light.uLampOn.value = lampCur;
   const sky = skyAt(time.hours()), step = Math.min(1, dt * 2.6);
   dayCur += (sky.day - dayCur) * step; nightCur += (sky.night - nightCur) * step;
   sunAt(time.hours(), light.uSunAt.value); light.uSunAt.value.z *= Math.max(dayCur, (1 - nightCur) * 0.75); light.uClock.value = t;
@@ -988,34 +910,14 @@ function frame(now) {
   beamMat.uniforms.uStrength.value = (0.05 + dayCur * 0.09 + light.uSunAt.value.z * light.uSunAt.value.w * 0.10 * (1 - dayCur * 0.7)) * (1 - shut) * (1 - nightCur); bloom.strength = 0.22 - room * 0.12;
   radio.update(t, dt, room); props.update(t, dt, room, lampCur, time.date());
   if (!zoom && !zoomed) camera.updateMatrixWorld(); papers.update(t, dt, room); fur.update(camera, view.z, innerHeight * DPR); wall.update(room);
-  edgeMat.color.copy(EDGE.eve).lerp(EDGE.day, light.uDay.value); edgeInMat.color.copy(edgeMat.color).multiplyScalar(0.82);
   if (zoom) {
-    let k = Math.min(1, (now - zoom.t0) / zoom.dur), e = ease(k);
-    if (zoom.film) {
-      const f = zoom.film, fi = filmFrame(f);
-      if (f.failed || (!f.seen && now - zoom.t0 > 900)) { zoom.film = null; zoom.t0 = now; k = 0; e = 0; try { f.v.pause(); } catch {} }   // no film after all: move live instead
-      else {
-        const p = ease((zoom.dir === 'in' ? fi : PATH.frames - 1 - fi) / (PATH.frames - 1));   // where along the chair-to-monitor path this frame was rendered
-        e = zoom.dir === 'in' ? p : 1 - p;
-        k = f.seen && (f.v.ended || fi >= PATH.frames - 1) ? 1 : 0;
-        if (f.seen) {
-          showFilm(f);
-          const tf = PATH.t0 + (PATH.t1 - PATH.t0) * p;   // the lens that frame was rendered with (square)
-          const th = THREE.MathUtils.lerp(Math.tan(zoom.fovFrom * D2R / 2), Math.tan(zoom.fovTo * D2R / 2), e);   // what the window shows of it
-          renderer.getDrawingBufferSize(roomMat.uniforms.uRes.value);
-          roomMat.uniforms.uScale.value.set(th * camera.aspect / tf, th / tf);
-        }
-      }
-    }
+    const k = Math.min(1, (now - zoom.t0) / zoom.dur), e = ease(k);
     camera.position.lerpVectors(zoom.from, zoom.to, e);
     camera.up.lerpVectors(zoom.upFrom, zoom.upTo, e).normalize();      // level out on the way in, so the glass ends up a true rectangle
     setFov(2 * Math.atan(THREE.MathUtils.lerp(Math.tan(zoom.fovFrom * D2R / 2), Math.tan(zoom.fovTo * D2R / 2), e)) / D2R);
     look.lerpVectors(zoom.fromLook, zoom.toLook, e); camera.lookAt(look);
-    const m = THREE.MathUtils.smoothstep(e, 0.2, 0.85);
-    roomMat.uniforms.uMixB.value = zoom.dir === 'in' ? m : 1 - m;
     if (k >= 1) {
-      const dir = zoom.dir, zoom_to = zoom.to, zoom_fov = zoom.fovTo; if (zoom.film) { try { zoom.film.v.pause(); } catch {} } zoom = null; showFilm(null);
-      roomMat.uniforms.uMixB.value = dir === 'in' ? 1 : 0;
+      const dir = zoom.dir, zoom_to = zoom.to, zoom_fov = zoom.fovTo; zoom = null;
       if (dir === 'in') {
         zoomed = true; document.body.classList.add('zoomed'); document.body.style.cursor = 'default';
         camera.up.copy(UP); setFov(zoom_fov); camera.position.copy(zoom_to); camera.lookAt(screenCenter); camera.updateMatrixWorld(); placeCrt();
