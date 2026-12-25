@@ -2,6 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // The still shown while the 3D room loads matches the light the room will open with. Asked for before anything else:
+      // a script further down would have to wait for the stylesheets.
+      ;(() => {
+        const t = new URLSearchParams(location.search).get('time')
+        const d = new Date(), h = d.getHours() + d.getMinutes() / 60
+        const now = h >= 6.5 && h < 11.5 ? 'day' : h >= 6.5 && h < 17.5 ? 'afternoon' : h >= 5.4 && h < 19.2 ? 'evening' : 'night'
+        const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 620 && innerHeight > innerWidth
+        window.still = `/room/${phone ? 'small/' : ''}still-${['day', 'afternoon', 'evening', 'night'].includes(t) ? t : now}.webp`
+        const first = new Image()
+        first.fetchPriority = 'high'
+        first.src = window.still
+      })()
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Tejaswi Dubey — Brand Builder & Rapid MVP Architect</title>
@@ -47,21 +61,16 @@
   </head>
   <body>
     <img id="poster" fetchpriority="high" alt="A warm desk with an old computer, a lamp, a camera and a window" />
-    <script>
-      // The still shown while the 3D room loads matches the light the room will open with.
-      ;(() => {
-        const t = new URLSearchParams(location.search).get('time')
-        const d = new Date(), h = d.getHours() + d.getMinutes() / 60
-        const now = h >= 6.5 && h < 11.5 ? 'day' : h >= 6.5 && h < 17.5 ? 'afternoon' : h >= 5.4 && h < 19.2 ? 'evening' : 'night'
-        const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 620 && innerHeight > innerWidth
-        document.getElementById('poster').src = `/room/${phone ? 'small/' : ''}still-${['day', 'afternoon', 'evening', 'night'].includes(t) ? t : now}.webp`
-      })()
-    </script>
+    <script>document.getElementById('poster').src = window.still</script>
     <div id="loadbar"><i></i></div>
     <h1 class="sr-only">Tejaswi Dubey, Brand Builder. Design &amp; Code</h1>
     <div id="objects" role="group" aria-label="Things in the room"></div>
     <div id="hint"></div>
     <button id="skip" class="btn">Skip to portfolio ›</button>
+    <script>
+      // Until the room has loaded and takes this over, it goes straight to the page.
+      document.getElementById('skip').onclick = () => location.assign('/screen/')
+    </script>
     <div id="zoom" role="group" aria-label="Zoom">
       <button id="zoom-out" class="btn" aria-label="Zoom out">−</button>
       <button id="zoom-in" class="btn" aria-label="Zoom in">+</button>

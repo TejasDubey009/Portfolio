@@ -837,6 +837,7 @@ addEventListener('pointermove', (e) => {
   document.body.style.cursor = 'grabbing'; kick();
 });
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (pull && e.pointerId === pull.id) drop(); });
+document.getElementById('skip').onclick = null;   // the page's own, for while the room was loading
 document.getElementById('skip').addEventListener('click', (e) => { e.stopPropagation(); enter(true); });
 document.getElementById('back').addEventListener('click', (e) => { e.stopPropagation(); leave(); });
 document.getElementById('full').addEventListener('click', (e) => { e.stopPropagation(); location.href = iframe.contentWindow.location.href; });
