@@ -36,11 +36,11 @@ async function recording() {
 }
 
 const folds = new Image()
-folds.src = '/room/creases.webp'
 const PALE = 0.78 // how light a flat spot is in that picture
 
 async function write(g, n) {
   const words = await page(g, n)
+  folds.src = '/room/creases.webp'
   await folds.decode().then(() => {
     g.globalCompositeOperation = 'multiply'
     g.drawImage(folds, 0, 0, g.canvas.width, g.canvas.height)

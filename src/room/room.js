@@ -29,10 +29,11 @@ import './room.css';
 
 const params = new URLSearchParams(location.search);
 const SHOT = params.has('shot');
-// The room is a 2800 px render: past roughly 1800 canvas pixels of height there is no more detail to show, only more
-// work for the graphics card (a 4K or Retina screen would otherwise draw three to four times the pixels for nothing).
-let quality = 1;   // comes down a step at a time on a computer that cannot hold 60 frames a second
-const pickDpr = () => quality * (SHOT ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 2, Math.max(0.75, 1800 / innerHeight)));
+// The time a frame takes follows the number of pixels. 1350 of height is what an ordinary laptop can draw 60 times a second;
+// at the full size of a Retina screen the same laptop manages 30.
+let quality = 1;   // comes down on a computer that cannot hold 60 frames a second, and stays there for this visit
+try { quality = Math.min(1, Math.max(0.6, +sessionStorage.getItem('room.quality') || 1)); } catch { /* storage blocked: work it out again */ }
+const pickDpr = () => quality * (SHOT ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 2, Math.max(0.75, 1350 / innerHeight)));
 let DPR = pickDpr();
 const MAX_FOV = 61;                                   // the seat render covers 72°: what is left over on each side is there to be turned towards
 const B = (a) => new THREE.Vector3(a[0], a[2], -a[1]); // Blender (x, y, z-up) -> three (x, y-up, z)
@@ -46,7 +47,7 @@ const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const time = createTime(params.get('time'));
 let { day: dayCur, night: nightCur } = skyAt(time.hours()), noonCur = 0;
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: SHOT });
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: SHOT });
 renderer.setPixelRatio(DPR);
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -67,16 +68,20 @@ function loadTex(url) {
     return t;
   });
 }
-const draco = new DRACOLoader();
+const draco = new DRACOLoader().preload();   // fetched beside the room, not after it
 const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
 let texLower;
 const [meta, gltf, texA] = await Promise.all([
   fetch('/room/room.json').then((r) => r.json()).then((m) => { prog.meta = 1; showP(); return m; }),
   gltfLoader.loadAsync('/room/room.glb', (e) => { if (e.total) { prog.glb = e.loaded / e.total; showP(); } }).then((g) => { prog.glb = 1; showP(); return g; }),
   loadTex(file('projA.webp')).then((t) => { prog.a = 1; showP(); return t; }),
-  loadTex(file('lower.webp')).then((t) => { t.colorSpace = THREE.NoColorSpace; texLower = t; }),
-  loadTex('/room/moon.webp').then((t) => { t.colorSpace = THREE.NoColorSpace; light.tMoon.value = t; }),
+  loadTex('/room/small/lower.webp').then((t) => { t.colorSpace = THREE.NoColorSpace; texLower = t; }),   // the full one follows
 ]);
+// What the first look does without: the light in full detail, and the moon (the curtains start closed).
+const extras = () => Promise.all([
+  !PHONE && loadTex('/room/lower.webp').then(async (t) => { await t.image.decode?.(); texLower.dispose(); texLower.image = t.image; texLower.needsUpdate = true; kick(); }),
+  loadTex('/room/moon.webp').then((t) => { t.colorSpace = THREE.NoColorSpace; light.tMoon.value = t; kick(); }),
+]).catch((e) => console.error('Some of the finer pictures could not be loaded.', e));
 
 function projector(c) {
   const cam = new THREE.PerspectiveCamera(c.fov, 1, PN, PF);
@@ -350,7 +355,7 @@ function placeMoon() {
 placeMoon();
 
 // ---------------------------------------------------------------- post: gentle bloom, vignette, grain
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth * DPR, innerHeight * DPR, { type: THREE.HalfFloatType, samples: DPR < 1.5 ? 4 : 0 }));   // smooth edges where pixels are large; Retina does not need it and it costs a lot there
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth * DPR, innerHeight * DPR, { type: THREE.HalfFloatType, samples: devicePixelRatio < 1.5 ? 4 : 0 }));   // smooth edges where pixels are large; Retina does not need it and it costs a lot there
 composer.setPixelRatio(DPR); composer.setSize(innerWidth, innerHeight);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.22, 0.7, 0.82);
@@ -869,19 +874,23 @@ document.addEventListener('visibilitychange', () => { document.title = document.
 // ---------------------------------------------------------------- loop (stops while the live site is on the glass)
 const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 const t0 = performance.now();
-let last = t0, running = false, firstFrame = true, halfTick = false;
+let finer = null, last = t0, running = false, firstFrame = true, halfTick = false;
 const look = new THREE.Vector3(), par = new THREE.Vector3();
 setTimeout(() => { if (bootT < 0) { bootT = 0; power = 0.001; } }, SHOT ? 0 : 900);
 setTimeout(() => { if (!zoom && !zoomed) hint.classList.add('on'); }, 2400);
 if (COARSE) setTimeout(() => hint.classList.remove('on'), 9000);
-let pickedAt = 0, pace = [], paceFrom = 0;
+let pickedAt = 0, pace = [], paceFrom = 0, shownAt = Infinity;
 function keepPace(ms, now) {
   // idle frames are skipped on purpose, and loading or a hidden tab says nothing about speed
-  if (SHOT || ms > 120 || now - t0 < 5000 || now - lastInput > 1400) { pace.length = 0; return; }
-  if (pace.push(ms) < 70) return;
-  const mean = pace.reduce((a, b) => a + b) / pace.length, best = pace.sort((a, b) => a - b)[7]; pace.length = 0;
-  // best is close to what the display itself allows, so a 50 Hz screen is not mistaken for a slow computer
-  if (mean > Math.max(17.5, best * 1.04) && DPR > 1.3 && now - paceFrom > 1500) { paceFrom = now; quality *= 0.88; sizeAll(); }
+  if (SHOT || ms > 120 || now - shownAt < 1200 || now - lastInput > 1400) { pace.length = 0; return; }
+  if (pace.push(ms) < 45) return;
+  // best is close to what the display itself allows, so a 50 Hz screen is not mistaken for a slow computer; a few late
+  // frames are a hiccup, a quarter of them is a computer that cannot keep up
+  const best = [...pace].sort((a, b) => a - b)[4], late = pace.filter((x) => x > Math.max(17.5, best * 1.4)).length; pace.length = 0;
+  if (late > 11 && DPR > 1.1 && now - paceFrom > 700) {
+    paceFrom = now; quality *= 0.85; sizeAll();   // one clear step: each change of size is a hiccup of its own
+    try { sessionStorage.setItem('room.quality', quality); } catch { /* worked out again next time */ }
+  }
 }
 function kick() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
 function frame(now) {
@@ -936,11 +945,11 @@ function frame(now) {
   finish.uniforms.uSun.value.set(onScreen.x * 0.5 + 0.5, onScreen.y * 0.5 + 0.5, zoomed || CALM && zoom ? 0 : sunNow.z * (1 - shut) * (1 - 0.2 * dayCur), sunNow.w);
   const live = zoomed && !zoom && crt.classList.contains('on');
   composer.render();
-  if (firstFrame) { firstFrame = false; poster.classList.add('gone'); document.getElementById('loadbar').classList.add('gone');  }
+  if (firstFrame) { firstFrame = false; shownAt = now; finer = extras(); poster.classList.add('gone'); document.getElementById('loadbar').classList.add('gone');  }
   if (live && now - revealAt > 700) { running = false; return; }
   requestAnimationFrame(frame);
 }
 kick();
 writeNotes();
-Promise.all([wall.ready, papers.ready]).then(() => { window.__ready = true; });   // for the script that takes the loading picture
+new Promise((ok) => { const see = () => (finer ? ok(finer) : setTimeout(see, 50)); see(); }).then(() => Promise.all([wall.ready, papers.ready])).then(() => { window.__ready = true; });   // for the script that takes the loading picture
 showEggs();
