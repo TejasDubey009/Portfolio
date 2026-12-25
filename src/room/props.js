@@ -1,12 +1,10 @@
-// The objects added to the baked room: a lighter, a bunch of keys on the drawer knob and an hourglass on the sill.
+// The objects added to the baked room: a bunch of keys on the drawer knob and an hourglass on the sill.
 // They are lit by a few ordinary lights that follow the room's day / evening state.
 import * as THREE from 'three'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { light } from './light'
 import { createClock } from './clock'
 import { createStudio, createKeys, createMouse, createCameraBody, createCube, createPage, createHeadphones, createPhone, createPencil, createBow } from './desk'
 import { createGlobe, createBackpack, createCameraKit, createToys, createChair, createLift, createFlowers } from './models'
-import { createFlame, createSparks, wander } from './flame'
 
 const at = (x, y, z) => new THREE.Vector3(x, z, -y) // Blender (z up) -> three (y up)
 const mesh = (geo, mat, x = 0, y = 0, z = 0) => {
@@ -65,45 +63,13 @@ export function createProps(renderer, scene, lampAt) {
   const woodTurned = std({ color: '#7a4522', roughness: 0.38, side: THREE.DoubleSide })
   const sandM = std({ color: '#e8b765', roughness: 1, side: THREE.DoubleSide })
   const leather = std({ color: '#b1452b', roughness: 0.7 })
-  const soot = std({ color: '#2a2a2c', metalness: 0.6, roughness: 0.6 })
 
   const sky = new THREE.HemisphereLight('#ffffff', '#6b4a2c', 1)
   const sun = new THREE.DirectionalLight('#ffe2b4', 1)
   sun.position.copy(light.uSunDir.value).multiplyScalar(-4)
   const lamp = new THREE.PointLight('#ffc27a', 1, 0, 2)
   lamp.position.copy(lampAt)
-  const flameLight = new THREE.PointLight('#ff9a3c', 0, 0, 2)
-  scene.add(sky, sun, sun.target, lamp, flameLight)
-
-  // ---- lighter
-  const lighter = new THREE.Group()
-  lighter.position.copy(at(0.862, 0.115, 0.7605))
-  lighter.rotation.y = -0.35
-  const LW = 0.044, LD = 0.016
-  const body = mesh(new RoundedBoxGeometry(LW, 0.0436, LD, 5, 0.0032), steel, 0, 0.0218, 0)
-  const chimney = mesh(new RoundedBoxGeometry(LW * 0.56, 0.016, LD * 0.72, 4, 0.0024), steel, 0.002, 0.052, 0)
-  for (const s of [-1, 0, 1]) for (const y of [0.0555, 0.0515]) chimney.add(mesh(new THREE.CircleGeometry(0.0013, 14), soot, s * 0.0052, y - 0.052, LD * 0.36 + 0.0002)) // air holes
-  const wheel = mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.006, 18), brass, -0.013, 0.053, 0)
-  wheel.rotation.x = Math.PI / 2
-  const badge = new THREE.Group() // a ring with a flame cut from brass
-  badge.position.set(0, 0.0215, LD / 2 + 0.0002)
-  const drop = new THREE.Shape()
-  drop.moveTo(0, 0.0072)
-  drop.bezierCurveTo(0.001, 0.003, 0.0048, 0.0012, 0.0042, -0.0024)
-  drop.bezierCurveTo(0.0036, -0.0058, -0.0036, -0.0058, -0.0042, -0.0024)
-  drop.bezierCurveTo(-0.0045, 0.0004, -0.0016, 0.001, 0, 0.0072)
-  badge.add(mesh(new THREE.TorusGeometry(0.0108, 0.0006, 10, 48), brass), mesh(new THREE.ExtrudeGeometry(drop, { depth: 0.0005, bevelEnabled: true, bevelSize: 0.0003, bevelThickness: 0.0003, bevelSegments: 2, curveSegments: 16 }), brass))
-  const lid = new THREE.Group()
-  lid.position.set(LW / 2, 0.0445, 0)
-  lid.add(mesh(new RoundedBoxGeometry(LW, 0.0206, LD, 5, 0.0032), steel, -LW / 2, 0.0103, 0))
-  const hinge = mesh(new THREE.CylinderGeometry(0.0016, 0.0016, LD * 0.62, 14).rotateX(Math.PI / 2), brass, LW / 2 + 0.0006, 0.0442, 0)
-const flameMat = createFlame()
-  const flame = mesh(new THREE.PlaneGeometry(0.1, 0.13), flameMat, 0.002, 0.0585 + 0.065, 0)
-  flame.renderOrder = 8
-  flame.visible = false
-  flame.frustumCulled = false
-  const sparks = createSparks()
-  lighter.add(contactShadow(0.085, 0.05), body, chimney, wheel, badge, hinge, lid, flame, sparks.points)
+  scene.add(sky, sun, sun.target, lamp)
 
   // ---- keys, hanging from the drawer knob
   const keys = new THREE.Group()
@@ -194,15 +160,10 @@ const flameMat = createFlame()
   const page = createPage(at(-0.6, 0.19, 0.7793), 0.25), headphones = createHeadphones(at(0.700, 0.112, 0.7602), 0), phone = createPhone(at(0.405, 0.225, 0.7602), -0.2)
   const cubes = [createCube(at(-0.330, 0.330, 0.7602), 0.12, 7), createCube(at(-0.638, 0.386, 0.7602), 0.35, 23)]
   const toys = createToys(), chair = createChair(), flowers = createFlowers(contactShadow)
-  scene.add(lighter, keys, hourglass, clock.group, globe.group, bag.group, kit.group, toys.group, chair.group, createLift(), flowers, studio.group, keyboard.group, mouse.group, camera.group, ...cubes, page, headphones, phone.group, createPencil(at(0.221, 0.063, 0.7634), at(0.359, 0.137, 0.7634)), createBow())
+  scene.add(keys, hourglass, clock.group, globe.group, bag.group, kit.group, toys.group, chair.group, createLift(), flowers, studio.group, keyboard.group, mouse.group, camera.group, ...cubes, page, headphones, phone.group, createPencil(at(0.221, 0.063, 0.7634), at(0.359, 0.137, 0.7634)), createBow())
   scene.updateMatrixWorld(true)
-  flame.getWorldPosition(light.uFlameP.value)
-  light.uFlameP.value.y -= 0.035 // the brightest part, not the middle of the picture it is drawn on
-  flameLight.position.copy(light.uFlameP.value)
-
   const box = (o, grow = 0.012) => new THREE.Box3().setFromObject(o).expandByScalar(grow)
   const targets = [
-    { k: 'lighter', box: box(body, 0.004), o: lighter },
     { k: 'keys', box: box(keys, 0.012), o: keys },
     { k: 'hourglass', box: box(turn, 0.01), o: hourglass },
     { k: 'globe', box: box(globe.group, 0.004), o: globe.group },
@@ -222,16 +183,11 @@ const flameMat = createFlame()
     { k: 'clock', box: box(clock.body, 0.004), o: clock.group },
   ]
 
-  let lit = false, burn = 0, age = 9, swing = 0, sw = 0, flip = -1, poured = 1, drawn = 1
+  let swing = 0, sw = 0, flip = -1, poured = 1, drawn = 1
   const tint = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1)
   const POUR = 24 // seconds for the sand to run through
   return {
     targets, std, contactShadow, globe, bag, kit, toys, chair,
-    get lit() { return lit },
-    toggleLighter() {
-      lit = !lit
-      if (lit) { age = 0; sparks.strike() }
-    },
     jingle() { swing = 1; sw = 0 },
     turnOver() {
       if (flip >= 0) return false
@@ -255,25 +211,6 @@ const flameMat = createFlame()
         m.color.copy(m.userData.base).multiply(tint)
         m.envMapIntensity = (0.5 + day * 0.55) * (m.metalness > 0.3 ? 1 : 0.35)
       }
-
-      burn += ((lit ? 1 : 0) - burn) * Math.min(1, dt * 12)
-      if (burn < 0.004) burn = 0
-      lid.rotation.z += ((lit ? -2.0 : 0) - lid.rotation.z) * Math.min(1, dt * 16)
-      flame.visible = burn > 0
-age += dt
-      sparks.update(dt)
-      if (lit && age < 0.25) wheel.rotation.y += dt * 38
-      // Height and lean wander at several speeds that never line up, so the flame does not repeat. It also flares as it
-      // catches, then settles.
-      const catching = Math.exp(-age * 5) * 0.55 * Math.sin(Math.min(age * 9, Math.PI))
-      const height = 1 + 0.16 * wander(t * 1.1, 1) + 0.10 * wander(t * 4.3, 2) + 0.05 * wander(t * 11, 3) + catching
-      const lean = 0.55 * wander(t * 0.7, 4) + 0.30 * wander(t * 2.9, 5)
-      flameMat.uniforms.uT.value = t
-      flameMat.uniforms.uOn.value = burn
-      flameMat.uniforms.uShape.value.set(Math.max(0.35, height), lean)
-      const flicker = burn * (0.35 + 0.65 * height) * (1 + 0.06 * wander(t * 17, 6))
-      light.uFlame.value = flicker * 0.55
-      flameLight.intensity = flicker * 0.05
 
       if (swing > 0) {
         sw += dt

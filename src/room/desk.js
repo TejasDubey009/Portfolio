@@ -40,7 +40,7 @@ export function lit(color, { map = null, gloss = 0, tight = 40, alpha = false, o
                  + k * (LAMPCOLOR * 6.0 * uLampOn * pow(max(dot(n, h1), 0.0), uTight) * step(0.001, lamp) + vec3(0.30, 0.15, 0.06) * dusk * open * pow(max(dot(n, h2), 0.0), uTight));
         vec3 day = c * (vec3(1.0, 0.90, 0.77) * front * (0.80 + 0.14 * uNoon) + mix(vec3(1.0, 0.98, 0.95), vec3(1.0, 0.86, 0.66), uShade) * spill * 1.5 * open + LAMPCOLOR * lamp * uLampOn * 0.35);
         day = (1.0 - exp(-day * 1.5)) * 0.95 + c * vec3(1.0, 0.86, 0.62) * (uDay > 0.01 && uGap.y - uGap.x > 0.01 ? sunlit(vP, n).y : 0.0) * (1.0 - uNight) + k * vec3(0.95, 0.97, 1.0) * open * pow(max(dot(n, h2), 0.0), uTight);
-        gl_FragColor = vec4(mix(eve, day, uDay) + sparks(c, vP, n), min(1.0, a * uAlpha + (uAlpha < 1.0 ? k * pow(max(dot(n, h2), 0.0), uTight) * 1.6 : 0.0)));
+        gl_FragColor = vec4(mix(eve, day, uDay) + flashOn(c, vP, n), min(1.0, a * uAlpha + (uAlpha < 1.0 ? k * pow(max(dot(n, h2), 0.0), uTight) * 1.6 : 0.0)));
       }`,
     side: THREE.DoubleSide,
   })

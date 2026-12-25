@@ -25,16 +25,14 @@ export const light = {
   tSun: { value: null },
   uScr: { value: new THREE.Vector4() }, // monitor glass: centre x, y, half width, half height
   uScrZ: { value: 0 },
-  uFlameP: { value: new THREE.Vector3() },
   uLampOn: { value: 1 }, // the desk lamp
   uFlash: { value: 0 }, // the camera's flash going off, where it is and which way it points
   uFlashP: { value: new THREE.Vector3() },
   uFlashD: { value: new THREE.Vector3(0, 0, 1) },
-  uFlame: { value: 0 },
 }
 
 export const RELIGHT = /* glsl */ `
-  uniform float uDay, uSky, uNight, uShade, uWinZ, uFlame, uScrZ; uniform vec4 uScr; uniform vec2 uGap; uniform float uFlash; uniform vec3 uFlashP, uFlashD; uniform vec3 uSunDir, uFlameP; uniform vec4 uWin; uniform mat4 uVPs; uniform sampler2D tSun;
+  uniform float uDay, uSky, uNight, uShade, uWinZ, uScrZ; uniform vec4 uScr; uniform vec2 uGap; uniform float uFlash; uniform vec3 uFlashP, uFlashD; uniform vec3 uSunDir; uniform vec4 uWin; uniform mat4 uVPs; uniform sampler2D tSun;
   uniform float uClock, uNoon, uFairy, uFairyTint; uniform vec4 uSunAt; uniform vec2 uMoonAt; uniform sampler2D tMoon; uniform vec3 uBulb[33], uBulbC[33];
   const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
   // x: sun reaching this spot with the curtains open, y: with the curtains where they are now
@@ -136,13 +134,9 @@ export const RELIGHT = /* glsl */ `
     now *= clamp(c.r / (LAMP.r * was + 0.045), 0.12, 1.0);   // dark things, like the wire, give little of it back
     return bare + 0.9780 * now * 1.05;
   }
-  // the lighter's flame and the camera's flash, falling on something of colour alb
-  vec3 sparks(vec3 alb, vec3 p, vec3 n){
+  // the camera's flash, falling on something of colour alb
+  vec3 flashOn(vec3 alb, vec3 p, vec3 n){
     vec3 col = vec3(0.0);
-    if (uFlame > 0.0){
-      vec3 d = uFlameP - p; float d2 = dot(d, d);
-      col += alb * vec3(1.0, 0.48, 0.14) * uFlame * (0.35 + 0.65 * max(dot(n, normalize(d)), 0.0)) / (1.0 + d2 * 70.0);
-    }
     if (uFlash > 0.0){
       vec3 d = p - uFlashP; float d2 = dot(d, d); vec3 k = d / sqrt(d2 + 1e-6);
       col += alb * vec3(1.0, 1.02, 1.10) * uFlash * 1.5 * smoothstep(-0.25, 0.7, dot(k, uFlashD)) * (0.25 + 0.75 * max(-dot(n, k), 0.0)) / (0.12 + d2 * 2.2);
@@ -179,7 +173,7 @@ export const RELIGHT = /* glsl */ `
 return outdoors(far);
     } else eve += alb * vec3(0.10, 0.17, 0.34) * 0.30 * spill * uNight * (1.0 - uShade);   // moonlight
     vec3 col = mix(eve, day, uDay);
-    if (!outside) col += sparks(alb, p, n);
+    if (!outside) col += flashOn(alb, p, n);
     return col;
   }`
 

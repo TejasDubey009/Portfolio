@@ -67,11 +67,6 @@ const SOUNDS = {
     burst(ac, { freq: 4800, q: 5, dur: 0.012, gain: 0.45 })
     burst(ac, { at: 0.06, freq: 3600, q: 5, dur: 0.014, gain: 0.35 })
   },
-  // A flint wheel rasp, then the flame catching.
-  spark: (ac) => {
-    for (let i = 0; i < 6; i += 1) burst(ac, { at: i * 0.012, freq: 6500, q: 2, dur: 0.01, gain: 0.25 })
-    burst(ac, { at: 0.07, type: 'lowpass', freq: 500, sweepTo: 2400, dur: 0.4, gain: 0.22 })
-  },
   // A film camera: shutter, then the wind-on.
   shutter: (ac) => {
     burst(ac, { type: 'highpass', freq: 3000, dur: 0.015, gain: 0.5 })

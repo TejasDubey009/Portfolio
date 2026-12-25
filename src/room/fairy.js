@@ -2,7 +2,13 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { light } from './light'
-import { wander } from './flame'
+
+// Smooth random movement between -1 and 1 that never repeats.
+const rnd = (n, s) => { const v = Math.sin(n * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v) }
+function wander(t, seed) {
+  const i = Math.floor(t), f = t - i, u = f * f * f * (f * (f * 6 - 15) + 10)
+  return (rnd(i, seed) * (1 - u) + rnd(i + 1, seed) * u) * 2 - 1
+}
 
 const WARM = [1, 0.486, 0.103]
 const COLOURS = [[1, 0.035, 0.02], [0.05, 0.16, 1], [0.03, 0.85, 0.10], [1, 0.42, 0.03], [0.95, 0.04, 0.55]] // red, blue, green, gold, pink

@@ -29,11 +29,11 @@ import './room.css';
 
 const params = new URLSearchParams(location.search);
 const SHOT = params.has('shot');
-// The time a frame takes follows the number of pixels. 1350 of height is what an ordinary laptop can draw 60 times a second;
+// The time a frame takes follows the number of pixels. 2.9 million (2160 x 1350) is what an ordinary laptop can draw 60 times a second;
 // at the full size of a Retina screen the same laptop manages 30.
 let quality = 1;   // comes down on a computer that cannot hold 60 frames a second, and stays there for this visit
 try { quality = Math.min(1, Math.max(0.6, +sessionStorage.getItem('room.quality') || 1)); } catch { /* storage blocked: work it out again */ }
-const pickDpr = () => quality * (SHOT ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 2, Math.max(0.75, 1350 / innerHeight)));
+const pickDpr = () => quality * (SHOT ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 2, Math.max(0.75, Math.sqrt(2.92e6 / (innerWidth * innerHeight)))));
 let DPR = pickDpr();
 const MAX_FOV = 61;                                   // the seat render covers 72°: what is left over on each side is there to be turned towards
 const B = (a) => new THREE.Vector3(a[0], a[2], -a[1]); // Blender (x, y, z-up) -> three (x, y-up, z)
@@ -490,7 +490,6 @@ const ACT = {
   curtain: { tip: () => (curtain.target > 0.5 ? 'Open the curtains' : 'Close the curtains'), run: () => { play('paper'); curtain.toggle(); } },
   lamp: { tip: 'Switch the lamp', run: () => toggleLamp() },
   camera: { tip: 'Take a photo', run: takePhoto },
-  lighter: { tip: () => (props.lit ? 'Close the lighter' : 'Light the lighter'), run: () => { play(props.lit ? 'tap' : 'spark'); props.toggleLighter(); } },
   keys: { tip: 'Jingle the keys', run: () => { play('jingle'); props.jingle(); } },
   hourglass: { tip: 'Turn the hourglass', run: () => { if (props.turnOver()) play('flip'); } },
   boombox: radioAct, headphones: say('Headphones', 'Do not disturb. Building.'), keyboard: say('Keyboard', 'Clack, clack, ship.', 'clunk'), mouse: say('Mouse', 'Still charging from underneath.'), studio: say('Mac Studio', 'Quiet. Doing the heavy lifting.'), radio_play: { tip: () => (radio.on ? 'Pause' : 'Play'), run: () => radio.toggle() },
@@ -555,7 +554,7 @@ function pick(cx, cy) {
 }
 // A fingertip covers more than a small object does. When it lands on nothing in particular, the nearest small thing within
 // reach of it answers; just beside the computer, only one that is almost touched.
-const SMALL = ['clock', 'fairy', 'keys', 'lighter', 'hourglass', 'camera', 'lamp', 'alarm', 'cube', 'boombox', 'globe', 'phone', 'paper1', 'paper2'], PLAIN = /^(window|curtain|poster|drawing|toybox|backpack|computer|note)/;
+const SMALL = ['clock', 'fairy', 'keys', 'hourglass', 'camera', 'lamp', 'alarm', 'cube', 'boombox', 'globe', 'phone', 'paper1', 'paper2'], PLAIN = /^(window|curtain|poster|drawing|toybox|backpack|computer|note)/;
 const targets = [...props.targets, ...hotBoxes].filter((o) => SMALL.includes(o.k)), corner3 = new THREE.Vector3();
 function pickTouch(x, y) {
   const direct = pick(x, y); if (direct && !PLAIN.test(direct)) return direct;
@@ -608,7 +607,7 @@ function loadOff() { return offReq || (offReq = loadTex(file('projA_off.webp')).
 function toggleLamp() { play('switch'); loadOff().then(() => { if (roomMat.uniforms.uHasOff.value) { lampTarget = lampTarget > 0.5 ? 0 : 1; kick(); } }); }
 
 // the same main objects for keyboard and screen-reader users
-const spoken = ['computer', 'window', 'curtain', 'clock', 'fairy', 'lamp', 'boombox', 'radio_next', 'camera', 'lighter', 'keys', 'hourglass', 'globe', 'paper1', 'paper2'].map((k) => {
+const spoken = ['computer', 'window', 'curtain', 'clock', 'fairy', 'lamp', 'boombox', 'radio_next', 'camera', 'keys', 'hourglass', 'globe', 'paper1', 'paper2'].map((k) => {
   const b = document.createElement('button'); b.type = 'button'; b.textContent = tipOf(k);
   b.addEventListener('click', () => act(k)); $('objects').append(b); return [k, b];
 });

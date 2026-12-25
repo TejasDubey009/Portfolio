@@ -111,7 +111,7 @@ export const LOWLIGHT = /* glsl */ `
     vec3 day = c * (mix(vec3(0.92, 0.97, 1.05), vec3(1.0, 0.78, 0.55), 0.75 * uShade) * win * 13.0 * (1.0 - 0.35 * uShade) + vec3(1.0, 0.885, 0.74) * open * front * (0.78 + 0.14 * uNoon) + LAMPCOLOR * bulb * 0.35);
     day = (1.0 - exp(-day * 1.5)) * 0.95 + c * vec3(1.0, 0.86, 0.62) * sun.y * (1.0 - uNight);
     vec3 eve = c * (AMBIENT * open * open * front * mix(0.62, 1.0, lamp) + LAMPCOLOR * bulb + vec3(0.62, 0.27, 0.10) * win * 6.0 * dusk * (1.0 - 0.6 * uShade) + vec3(0.05, 0.08, 0.15) * win * 6.0 * uNight * (1.0 - uShade));
-    return mix(eve, day, uDay) + sparks(c, p, n);
+    return mix(eve, day, uDay) + flashOn(c, p, n);
   }`
 
 export const LOWER = /* glsl */ `

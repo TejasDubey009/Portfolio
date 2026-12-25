@@ -407,7 +407,6 @@ p a:focus-visible {
 .desk.is-tidy .desk__lamp { left: 4%; top: 2%; width: 30%; }
 .desk.is-tidy .desk__page { left: 40%; top: 3%; width: 48%; }
 .desk.is-tidy .desk__sheet { left: 40%; top: 22%; width: 30%; }
-.desk.is-tidy .desk__lighter { left: 78%; top: 24%; width: 9%; }
 .desk.is-tidy .desk__notebook { left: 0; top: 48%; width: 72%; }
 .desk.is-tidy .desk__pen { left: 66%; top: 50%; width: 34%; --tilt: 90deg; }
 .desk.is-tidy .desk__player { left: 18%; top: 2%; width: 70%; }
@@ -560,40 +559,6 @@ button.desk__item:focus-visible,
   width: 34%;
   --tilt: 51deg;
   z-index: 4;
-}
-
-.desk__lighter {
-  left: 80%;
-  top: 76%;
-  width: 9.5%;
-  --tilt: 8deg;
-  z-index: 4;
-}
-
-/* A real-looking flame: a hot core inside a soft orange tongue. */
-.desk__flame {
-  position: absolute;
-  left: 30%;
-  bottom: 86%;
-  width: 48%;
-  aspect-ratio: 1 / 2.1;
-  margin-bottom: -6px;
-  border-radius: 50% 50% 46% 46% / 62% 62% 38% 38%;
-  background: radial-gradient(ellipse 34% 30% at 50% 80%, rgba(80, 140, 255, 0.85), transparent 70%),
-    radial-gradient(ellipse 40% 55% at 50% 64%, #fff8d8 0%, #ffd56a 38%, rgba(255, 140, 30, 0.85) 70%, transparent 100%);
-  filter: blur(1.2px);
-  transform-origin: 50% 100%;
-  animation: desk-flicker 0.16s ease-in-out infinite alternate;
-  pointer-events: none;
-}
-
-@keyframes desk-flicker {
-  from {
-    transform: scale(1, 0.94) skewX(-3deg);
-  }
-  to {
-    transform: scale(0.95, 1.05) skewX(3deg);
-  }
 }
 
 .desk__hourglass {
@@ -1192,7 +1157,7 @@ button.desk__item:focus-visible,
 
   /* Lower strip: the journal anchors the left, the book scrap overlaps its
      top edge, the lamp stands on its clipped sheet at the top right, and the
-     lighter and hourglass stand together at the bottom right. */
+     hourglass stands at the bottom right. */
   .desk__glow {
     left: 40%;
     top: -16%;
@@ -1234,13 +1199,6 @@ button.desk__item:focus-visible,
     --tilt: 57deg;
   }
 
-  .desk__lighter {
-    left: 68%;
-    top: 63%;
-    width: 7.5%;
-    --tilt: 6deg;
-  }
-
   .desk__hourglass {
     left: 79%;
     top: 55%;
@@ -1261,8 +1219,7 @@ button.desk__item:focus-visible,
 
 @media (prefers-reduced-motion: reduce) {
   .desk__keys img.is-jingling,
-  .desk__radio.is-playing img,
-  .desk__flame {
+  .desk__radio.is-playing img {
     animation: none;
   }
 }
