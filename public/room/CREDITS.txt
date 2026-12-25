@@ -1,0 +1,2 @@
+moon.webp: made from the LROC colour map and LOLA height map in the CGI Moon Kit,
+NASA Scientific Visualization Studio, https://svs.gsfc.nasa.gov/4720 (public domain, credit requested)

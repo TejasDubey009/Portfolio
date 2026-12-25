@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Tejaswi Dubey — Brand Builder & Rapid MVP Architect</title>
+    <link rel="canonical" href="https://www.tejaswidubey.live/" />
+    <meta
+      name="description"
+      content="Brand Builder & Rapid 0-to-1 MVP Architect for High-Growth Startups. Delivering production-ready AI products in 21 days."
+    />
+
+    <!-- Open Graph / Facebook / LinkedIn -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://www.tejaswidubey.live/" />
+    <meta property="og:title" content="Tejaswi Dubey — Brand Builder & Rapid MVP Architect" />
+    <meta
+      property="og:description"
+      content="Brand Builder & Rapid 0-to-1 MVP Architect for High-Growth Startups. Delivering production-ready AI products in 21 days."
+    />
+    <meta property="og:image" content="https://www.tejaswidubey.live/profile.png" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Tejaswi Dubey — Brand Builder & Rapid MVP Architect" />
+    <meta
+      name="twitter:description"
+      content="Brand Builder & Rapid 0-to-1 MVP Architect for High-Growth Startups. Delivering production-ready AI products in 21 days."
+    />
+    <meta name="twitter:image" content="https://www.tejaswidubey.live/profile.png" />
+
+    <!-- Public Sans + PT Serif italic: the exact pairing the source site uses -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Mrs+Saint+Delafield&family=PT+Serif:ital,wght@1,400;1,700&family=Public+Sans:wght@400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Only the j glyph, for the hero signature. -->
+    <link href="https://fonts.googleapis.com/css2?family=Mr+De+Haviland&text=j&display=swap" rel="stylesheet" />
+    <!-- In the page itself, so the loading picture is right before any stylesheet has arrived. -->
+    <style>
+      html, body { margin: 0; background: #1a100a; }
+      #poster { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: 2; }
+    </style>
+  </head>
+  <body>
+    <img id="poster" fetchpriority="high" alt="A warm desk with an old computer, a lamp, a camera and a window" />
+    <script>
+      // The still shown while the 3D room loads matches the light the room will open with.
+      ;(() => {
+        const t = new URLSearchParams(location.search).get('time')
+        const d = new Date(), h = d.getHours() + d.getMinutes() / 60
+        const now = h >= 6.5 && h < 11.5 ? 'day' : h >= 6.5 && h < 17.5 ? 'afternoon' : h >= 5.4 && h < 19.2 ? 'evening' : 'night'
+        const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 620 && innerHeight > innerWidth
+        document.getElementById('poster').src = `/room/${phone ? 'small/' : ''}still-${['day', 'afternoon', 'evening', 'night'].includes(t) ? t : now}.webp`
+      })()
+    </script>
+    <div id="loadbar"><i></i></div>
+    <h1 class="sr-only">Tejaswi Dubey, Brand Builder. Design &amp; Code</h1>
+    <div id="objects" role="group" aria-label="Things in the room"></div>
+    <div id="hint"></div>
+    <button id="skip" class="btn">Skip to portfolio ›</button>
+    <div id="zoom" role="group" aria-label="Zoom">
+      <button id="zoom-out" class="btn" aria-label="Zoom out">−</button>
+      <button id="zoom-in" class="btn" aria-label="Zoom in">+</button>
+    </div>
+    <button id="back" class="btn">‹ Back to room</button>
+    <button id="full" class="btn">Full screen ⤢</button>
+    <div id="eggs"></div>
+    <div id="tip"></div>
+    <div id="toast" role="status"></div>
+    <div id="reading" class="sr-only" aria-live="polite"></div>
+    <div id="rot">Turn your phone sideways for a bigger screen.</div>
+    <div id="crt" inert></div>
+    <noscript><p><a href="/screen/">Open the portfolio</a></p></noscript>
+    <script type="module" src="/src/room/room.js"></script>
+  </body>
+</html>
