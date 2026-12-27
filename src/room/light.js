@@ -11,6 +11,9 @@ export const light = {
   uNoon: { value: 0 }, // the sun is high and out of the window: the brightest, most even light of the day
   uMoonAt: { value: new THREE.Vector2(2.36, 2.12) },
   tMoon: { value: null },
+  tTree: { value: null }, // the trees outside (trees.js)
+  tLampD: { value: null }, // what the desk lamp sees, for the shadows it casts
+  uLampVP: { value: new THREE.Matrix4() },
   uBulb: { value: [] }, // the string lights: where they are and what each one gives off now
   uBulbC: { value: [] },
   uFairy: { value: 0 }, // 0: exactly as rendered, 1: worked out from uBulbC
@@ -31,10 +34,26 @@ export const light = {
   uFlashD: { value: new THREE.Vector3(0, 0, 1) },
 }
 
+// The trees stand on a plane of their own behind the glass; their picture covers this part of it.
+const TREE_AT = 0.9
+export const TREES_X = [0.2, 3.4], TREES_Y = [0.55, 3.0]
+// p: a spot on the plane the trees stand on. They sway a little, the crowns more than the trunks.
+const TREES = /* glsl */ `
+  uniform sampler2D tTree;
+  vec4 treeAt(vec2 p, float blur){
+    p.x += (sin(uClock * 0.7 + p.y * 2.1) + 0.5 * sin(uClock * 1.9 + p.x * 5.0)) * 0.006 * max(p.y - 0.8, 0.0);
+    vec2 u = (p - vec2(${TREES_X[0].toFixed(2)}, ${TREES_Y[0].toFixed(2)})) / vec2(${(TREES_X[1] - TREES_X[0]).toFixed(2)}, ${(TREES_Y[1] - TREES_Y[0]).toFixed(2)});
+    vec2 e = step(vec2(0.0), u) * step(u, vec2(1.0));
+    return textureLod(tTree, u, blur) * e.x * e.y;
+  }
+  // how much sun comes through the crowns to p
+  float leaves(vec3 p){ vec3 q = p - uSunDir * ((p.z - uWinZ + ${TREE_AT.toFixed(2)}) / uSunDir.z); return 1.0 - 0.80 * treeAt(q.xy, 3.4).a; }`
+
 export const RELIGHT = /* glsl */ `
   uniform float uDay, uSky, uNight, uShade, uWinZ, uScrZ; uniform vec4 uScr; uniform vec2 uGap; uniform float uFlash; uniform vec3 uFlashP, uFlashD; uniform vec3 uSunDir; uniform vec4 uWin; uniform mat4 uVPs; uniform sampler2D tSun;
   uniform float uClock, uNoon, uFairy, uFairyTint; uniform vec4 uSunAt; uniform vec2 uMoonAt; uniform sampler2D tMoon; uniform vec3 uBulb[33], uBulbC[33];
   const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+  ${TREES}
   // x: sun reaching this spot with the curtains open, y: with the curtains where they are now
   vec2 sunlit(vec3 p, vec3 n){
     float nl = max(dot(n, -uSunDir), 0.0);
@@ -44,13 +63,19 @@ export const RELIGHT = /* glsl */ `
     vec2 e = smoothstep(uWin.xz - 0.01, uWin.xz + 0.01, h) * (1.0 - smoothstep(uWin.yw - 0.01, uWin.yw + 0.01, h));
     if (e.x * e.y <= 0.0) return vec2(0.0);
     vec3 s = (uVPs * vec4(p + n * 0.006, 1.0)).xyz * 0.5 + 0.5;
-    float sum = 0.0;
+    // soft shadow: the further away the thing that casts it, the wider its edge
+    float gap = 0.0, hits = 0.0;
+    for (int i = 0; i < 6; i++){
+      float a = float(i) * 2.399963 + 0.7, r = sqrt((float(i) + 0.5) / 6.0) * 0.010, d = texture2D(tSun, s.xy + vec2(cos(a), sin(a)) * r).r;
+      if (d < s.z - 0.0012){ gap += s.z - d; hits += 1.0; }
+    }
+    float wide = clamp(gap / max(hits, 1.0) * 0.045, 0.0009, 0.010), sum = 0.0;
     for (int i = 0; i < 12; i++){
-      float a = float(i) * 2.399963, r = sqrt((float(i) + 0.5) / 12.0) * 0.0035;
+      float a = float(i) * 2.399963, r = sqrt((float(i) + 0.5) / 12.0) * wide;
       sum += step(s.z - 0.0012, texture2D(tSun, s.xy + vec2(cos(a), sin(a)) * r).r);
     }
     float open = smoothstep(uGap.x - 0.012, uGap.x + 0.012, h.x) * (1.0 - smoothstep(uGap.y - 0.012, uGap.y + 0.012, h.x)) * step(0.002, uGap.y - uGap.x);
-    return nl * e.x * e.y * sum / 12.0 * vec2(1.0, open);
+    return nl * e.x * e.y * sum / 12.0 * vec2(1.0, open * leaves(p));
   }
   float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -170,21 +195,56 @@ export const RELIGHT = /* glsl */ `
     day += alb * mix(vec3(1.0, 0.84, 0.56), vec3(1.0, 0.62, 0.30), uSunAt.w) * mix(0.95, 1.35, uNoon) * sun.y;
     if (outside) {
       vec3 far = cameraPosition + (p - cameraPosition) * ((uWinZ - 1.6 - cameraPosition.z) / (p.z - cameraPosition.z));
-return outdoors(far);
+      vec3 c = outdoors(far), near = cameraPosition + (p - cameraPosition) * ((uWinZ - ${TREE_AT.toFixed(2)} - cameraPosition.z) / (p.z - cameraPosition.z));
+      vec4 t = treeAt(near.xy, 0.0); if (t.a < 0.004) return c;
+      vec3 q = t.rgb / t.a, k = vec3(uSky, (1.0 - uSky) * (1.0 - uNight), (1.0 - uSky) * uNight); float sunny = q.r * (0.55 + 0.45 * q.b);
+      vec3 leaf = at(k, mix(vec3(0.035, 0.075, 0.018), vec3(0.34, 0.46, 0.11), sunny) * (1.0 + 0.35 * uNoon), mix(vec3(0.016, 0.012, 0.013), vec3(0.20, 0.085, 0.030), sunny * sunny), mix(vec3(0.0012, 0.0020, 0.0036), vec3(0.0060, 0.0090, 0.0150), sunny));
+      vec3 bark = at(k, mix(vec3(0.045, 0.034, 0.026), vec3(0.30, 0.23, 0.17), q.r), mix(vec3(0.012, 0.008, 0.009), vec3(0.13, 0.060, 0.030), q.r), mix(vec3(0.0012, 0.0016, 0.0028), vec3(0.0050, 0.0070, 0.0120), q.r));
+      return mix(c, mix(bark, leaf, q.g), t.a);
     } else eve += alb * vec3(0.10, 0.17, 0.34) * 0.30 * spill * uNight * (1.0 - uShade);   // moonlight
     vec3 col = mix(eve, day, uDay);
     if (!outside) col += flashOn(alb, p, n);
     return col;
   }`
 
+const LAMP_NEAR = 0.075, LAMP_FAR = 3
 // The desk lamp, for things that are not in lower.webp: what its shade lets through, down and to the front.
 export const LAMPLIGHT = /* glsl */ `
-  uniform float uLampOn;
-  const vec3 LAMP_AT = vec3(-0.39966, 1.0815, -0.29415), LAMPCOLOR = vec3(0.180, 0.112, 0.052), AMBIENT = vec3(0.300, 0.150, 0.066);
+  uniform float uLampOn; uniform sampler2D tLampD; uniform mat4 uLampVP;
+  const vec3 LAMP_AT = vec3(-0.39966, 1.0815, -0.29415), LAMPCOLOR = vec3(0.180, 0.112, 0.052), AMBIENT = vec3(0.300, 0.150, 0.066), LAMP_DIR = vec3(0.3401, -0.8403, 0.4201);
+  float lampDeep(vec2 uv){ return ${(LAMP_NEAR * LAMP_FAR).toFixed(4)} / (${LAMP_FAR.toFixed(2)} - texture2D(tLampD, uv).r * ${(LAMP_FAR - LAMP_NEAR).toFixed(4)}); }
+  float lampSeen(vec3 p){ vec4 s = uLampVP * vec4(p, 1.0); return s.w <= 0.0 ? 1.0 : step(s.w - 0.006, lampDeep(s.xy / s.w * 0.5 + 0.5)); }
+  // its soft shadow: first how far off the thing in between is, then an edge as wide as the bulb makes it from there
+  float lampSoft(vec3 p, vec3 n){
+    vec4 s = uLampVP * vec4(p + n * 0.006, 1.0); if (s.w <= 0.0) return 1.0;
+    vec2 uv = s.xy / s.w * 0.5 + 0.5; float turn = 6.28318 * fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))), off = 0.0, hits = 0.0, sum = 0.0;
+    for (int i = 0; i < 6; i++){ float a = float(i) * 2.399963 + turn, d = lampDeep(uv + vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 6.0) * 0.022); if (d < s.w * 0.965 - 0.012){ off += d; hits += 1.0; } }
+    if (hits < 0.5) return 1.0;
+    float wide = clamp((s.w - off / hits) / (off / hits) * 0.030, 0.0015, 0.030);
+    for (int i = 0; i < 12; i++){ float a = float(i) * 2.399963 + turn; sum += step(s.w * 0.965 - 0.012, lampDeep(uv + vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 12.0) * wide)); }
+    return sum / 12.0;
+  }
   float lampAt(vec3 p, vec3 n){
     vec3 d = LAMP_AT - p; float d2 = dot(d, d); d /= sqrt(d2);
-    return max(dot(n, d), 0.0) * smoothstep(0.30, 0.62, dot(-d, normalize(vec3(0.34, -0.84, 0.42)))) / (d2 + 0.004);
+    float lit = max(dot(n, d), 0.0) * smoothstep(0.30, 0.62, dot(-d, LAMP_DIR)) / (d2 + 0.004);
+    return lit > 0.001 ? lit * lampSoft(p, n) : lit;
   }`
+
+// What the desk lamp sees from inside its shade.
+export function lampDepth(renderer, scene, size) {
+  const cam = new THREE.PerspectiveCamera(140, 1, LAMP_NEAR, LAMP_FAR), rt = new THREE.WebGLRenderTarget(size, size, { depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) })
+  cam.position.set(-0.39966, 1.0815, -0.29415)
+  cam.up.set(0, 0, -1)
+  cam.lookAt(cam.position.clone().add(new THREE.Vector3(0.34, -0.84, 0.42)))
+  cam.updateMatrixWorld(true)
+  scene.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })
+  renderer.setRenderTarget(rt)
+  renderer.render(scene, cam)
+  renderer.setRenderTarget(null)
+  scene.overrideMaterial = null
+  light.tLampD.value = rt.depthTexture
+  light.uLampVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+}
 
 // What the sun sees. The window pane and everything beyond it are clipped away first, or they would block it.
 export function sunDepth(renderer, scene, dir, win, winZ) {

@@ -72,6 +72,24 @@ function card() {
   t.anisotropy = 4
   return t
 }
+// The rug's pile as a real surface: a fine grid lifted by a height map, with the drawing clipped lower than the rest.
+export function pile(material, fine) {
+  const nx = fine ? 300 : 150, nz = fine ? 208 : 104, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true })
+  c.width = nx + 1; c.height = nz + 1
+  g.drawImage(card().image, 0, 0, c.width, c.height)
+  const ink = g.getImageData(0, 0, c.width, c.height).data, hash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v) }
+  const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), s = (t) => t * t * (3 - 2 * t), u = s(x - i), v = s(y - j); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v }
+  const geo = new THREE.PlaneGeometry(2.3, 1.6, nx, nz).rotateX(-Math.PI / 2).translate(0.25, 0.0084, 0.15), p = geo.attributes.position, surf = new Uint8Array(p.count * 4)
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), ex = Math.max(Math.abs(x - 0.25) - 1.0, 0), ez = Math.max(Math.abs(z - 0.15) - 0.65, 0), rim = Math.min(1, Math.max(0, (0.147 - Math.hypot(ex, ez)) / 0.02))
+    p.setY(i, 0.0084 + Math.sqrt(rim) * (0.0022 + 0.0020 * (ink[i * 4] / 255) + 0.0030 * noise(x * 26, z * 26) + 0.0022 * noise(x * 90 + 7, z * 90)))
+    surf[i * 4 + 3] = 3
+  }
+  geo.computeVertexNormals()
+  geo.deleteAttribute('uv')
+  geo.setAttribute('surf', new THREE.BufferAttribute(surf, 4, true))
+  return new THREE.Mesh(geo, material)
+}
 export function patterns(renderer, small) {
   const tCard = { value: card() }
   const scene = new THREE.Scene(), cam = new THREE.Camera(), max = renderer.capabilities.getMaxAnisotropy(), out = {}, k = small ? 0.5 : 1
@@ -79,10 +97,11 @@ export function patterns(renderer, small) {
     ['tWood', 2048, 1024, 'c = vec3(woody(vUv.x * 2.0, vUv.y, 0.0) * 0.5);'],
     ['tPlanks', 2560, 2048, 'c = sqrt(planks(vUv * vec2(3.6, 3.2) + vec2(-1.6, -0.8)));'],
     ['tRug', 4096, 2848, 'c = sqrt(rug(vUv * vec2(2.30, 1.60) + vec2(-0.90, -0.65)));'],
+    ['tPlaster', 1024, 1024, 'vec2 p = vUv * 0.7; p += (vec2(vnoise(p * 30.0), vnoise(p * 30.0 + 9.0)) - 0.5) * 0.012; float r = vnoise(p * 55.0); c = vec3(0.45 * r + 0.30 * smoothstep(0.35, 0.75, vnoise(p * vec2(120.0, 95.0))) + 0.25 * vnoise(p * 310.0));'],
   ]) {
     const to = new THREE.WebGLRenderTarget(w * k, h * k, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter })
     to.texture.anisotropy = Math.min(8, max)
-    if (name === 'tWood') to.texture.wrapS = to.texture.wrapT = THREE.MirroredRepeatWrapping
+    if (name === 'tWood' || name === 'tPlaster') to.texture.wrapS = to.texture.wrapT = THREE.MirroredRepeatWrapping
     const mat = new THREE.ShaderMaterial({ uniforms: { tCard }, depthTest: false, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `varying vec2 vUv; ${ART} void main(){ vec3 c; ${body} gl_FragColor = vec4(c, 1.0); }` })
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat)
     quad.frustumCulled = false
@@ -118,7 +137,20 @@ export const LOWER = /* glsl */ `
   uniform float uHasLower; varying vec4 vSurf;
   ${LAMPLIGHT}
   ${LOWLIGHT}
-  uniform sampler2D tWood, tPlanks, tRug;
+  uniform sampler2D tWood, tPlanks, tRug, tPlaster, tRefl; uniform mat4 uReflVP; uniform float uRefl; uniform vec3 uCa;
+  // Plaster: the light slides along the wall, so each unevenness is brighter on the side towards it.
+  float plaster(vec3 p, vec3 n){
+    if (floor(vSurf.a * 255.0 + 0.5) != 2.0 || p.y < 0.08 || abs(n.y) > 0.3) return 1.0;
+    vec3 to = mix(vec3(uWin.y, 1.7, uWinZ), LAMP_AT, uLampOn * (1.0 - 0.6 * uDay)) - p; vec2 q = abs(n.z) > 0.7 ? p.xy : p.zy, d = normalize((abs(n.z) > 0.7 ? to.xy : to.zy) + 1e-4) * 0.0016;
+    return 1.0 + 0.30 * (texture2D(tPlaster, (q - d) / 0.45).r - texture2D(tPlaster, (q + d) / 0.45).r);
+  }
+  // The desk is lacquered: it mirrors what stands on it, more the flatter one looks along it.
+  vec3 mirrored(vec3 c, vec3 p, float grainy){
+    float on = uRefl * (1.0 - smoothstep(0.03, 0.30, distance(cameraPosition, uCa))); if (on < 0.01) return c;
+    vec4 r = uReflVP * vec4(p, 1.0); vec2 uv = r.xy / r.w + vec2(grainy * 0.002, grainy * 0.006); float f = 0.07 + 0.93 * pow(1.0 - clamp(normalize(cameraPosition - p).y, 0.0, 1.0), 4.0);
+    vec3 m = textureLod(tRefl, uv, 0.8).rgb * 0.7 + textureLod(tRefl, uv, 3.0).rgb * 0.3;
+    return mix(c, min(m, 1.5), clamp(f * on * (0.95 - 0.8 * grainy), 0.0, 1.0));
+  }
   float line(float d, float w){ float a = max(fwidth(d), 1e-5); return 1.0 - smoothstep(w - a, w + a, abs(d)); }
   float woody(float g, float q, float seed){ return texture2D(tWood, vec2(g / 2.0 + seed * 0.37, q + seed * 0.213)).r * 2.0; }   // g runs along the grain, q across it
   // Some things keep their picture but wear another colour: its brightness stays, seen in the same warm light.
@@ -152,5 +184,8 @@ export const LOWER = /* glsl */ `
       if (kind > 15.5) own = mix(vec3(0.05), vec3(2.6, 1.9, 1.05), lamp);
       else own = mix(c * 1.5, vec3(1.35, 1.0, 0.58), 0.62) * lamp * (face > 0.0 ? smoothstep(0.0, 0.5, face) * 0.030 / (in2 + 0.012) : 0.05);
     }
-    return vec4(lowLight(c, ua, p, n, lamp) + own, w * (kind < 2.5 && p.y > 0.7 && p.x < 0.95 ? ina : 1.0) * mix(eveW, 1.0, uDay));
+    if (kind > 2.5 && kind < 3.5 && n.y > 0.3) c *= max(1.0 + 1.2 * (dot(n, vec3(0.44, 0.78, 0.44)) - 0.78), 0.35);   // each tuft has a light side
+    vec3 done = lowLight(c, ua, p, n, lamp) + own;
+    if (kind > 3.5 && kind < 4.5 && n.y > 0.9 && p.y > 0.755) done = mirrored(done, p, woody(p.x, p.z * 0.9, 3.0) - 1.0);
+    return vec4(done, w * (kind < 2.5 && p.y > 0.7 && p.x < 0.95 ? ina : 1.0) * mix(eveW, 1.0, uDay));
   }`

@@ -1,6 +1,7 @@
 // Two live fabric panels that slide out from behind the baked curtains and meet in the middle of the window.
 // They hang inside the recess, behind the things on the sill, and are lit mostly by what comes through the cloth.
 import * as THREE from 'three'
+import { light, RELIGHT } from './light'
 
 const L = 0.85, R = 1.65, MID = (L + R) / 2, BOTTOM = 0.995, TOP = 2.155
 const SPEED = 7.4 // stiffness of the glide: settles in about 0.9 s
@@ -22,7 +23,8 @@ const vertexShader = /* glsl */ `
   }`
 
 const fragmentShader = /* glsl */ `
-  uniform float uA, uSky, uDusk, uLamp, uSide; varying vec2 vUv; varying vec3 vP; varying float vFold;
+  uniform float uA, uDusk, uLamp, uSide; varying vec2 vUv; varying vec3 vP; varying float vFold;
+  ${RELIGHT}
   float hash(float n){ return fract(sin(n * 91.345) * 47453.5453); }
   float noise(float x){ float i = floor(x), f = fract(x); return mix(hash(i), hash(i + 1.0), f * f * (3.0 - 2.0 * f)); }
   // threads fade out before they get finer than a pixel, or they would shimmer
@@ -40,18 +42,20 @@ const fragmentShader = /* glsl */ `
     float edge = 1.0 - 0.18 * smoothstep(0.955, 0.965, vUv.x);          // the turned-in inner edge
     // the window bars show faintly through the cloth
     float bars = 1.0 - 0.16 * (1.0 - smoothstep(0.012, 0.030, abs(vP.x - ${MID.toFixed(2)}))) - 0.16 * (1.0 - smoothstep(0.012, 0.030, abs(vP.y - 1.713)));
-    vec3 through = (mix(vec3(0.090, 0.040, 0.014), vec3(0.800, 0.610, 0.470), uSky) + vec3(0.300, 0.105, 0.030) * uDusk * mix(1.35, 0.75, smoothstep(1.0, 2.1, vP.y))) * bars * mix(0.82, 1.08, smoothstep(1.0, 2.0, vP.y));
-    vec3 front = vec3(0.040, 0.021, 0.009) * uLamp + vec3(0.050, 0.044, 0.036) * uSky;
+    float sky = uSky - 0.08 * uNight;                                    // at night no light at all behind the cloth
+    vec3 through = (mix(vec3(0.090, 0.040, 0.014), vec3(0.800, 0.610, 0.470), sky) + vec3(0.300, 0.105, 0.030) * uDusk * mix(1.35, 0.75, smoothstep(1.0, 2.1, vP.y))) * bars * mix(0.82, 1.08, smoothstep(1.0, 2.0, vP.y));
+    through *= mix(1.0, leaves(vP), 0.62 * max(uSky, uDusk));                   // the shade of the trees outside, moving on the cloth
+    vec3 front = vec3(0.040, 0.021, 0.009) * uLamp + vec3(0.050, 0.044, 0.036) * sky;
     vec3 col = (through * mix(1.0, shade, 0.85) + front * shade) * weave * hem * edge * mix(0.55, 1.0, top);
     gl_FragColor = vec4(col * vec3(0.72, 0.90, 0.80), 1.0);          // the sage of the curtains either side
   }`
 
 export function createCurtain(scene) {
   const group = new THREE.Group()
-  const shared = { uA: { value: 0 }, uSway: { value: 0 }, uSky: { value: 0 }, uDusk: { value: 0 }, uLamp: { value: 1 } }
+  const shared = { uA: { value: 0 }, uSway: { value: 0 }, uDusk: { value: 0 }, uLamp: { value: 1 } }
   const geo = new THREE.PlaneGeometry(1, 1, 112, 14)
   for (const side of [-1, 1]) {
-    const o = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...shared, uSide: { value: side } }, vertexShader, fragmentShader, side: THREE.DoubleSide }))
+    const o = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...light, ...shared, uSide: { value: side } }, vertexShader, fragmentShader, side: THREE.DoubleSide }))
     o.frustumCulled = false // the vertex shader places it, so its own bounds mean nothing
     group.add(o)
   }
@@ -67,7 +71,7 @@ export function createCurtain(scene) {
     get target() { return target },
     set,
     toggle() { set(target > 0.5 ? 0 : 1); return target },
-    update(dt, sky, dusk, lamp) { // dusk: the low red sun behind the cloth
+    update(dt, dusk, lamp) { // dusk: the low red sun behind the cloth
       // critically damped spring, solved exactly so it moves the same at any frame rate
       const off = amount - target, k = vel + SPEED * off, fade = Math.exp(-SPEED * dt)
       amount = target + (off + k * dt) * fade
@@ -82,7 +86,6 @@ export function createCurtain(scene) {
       }
       shared.uA.value = amount
       shared.uSway.value = sway
-      shared.uSky.value = sky
       shared.uDusk.value = dusk
       shared.uLamp.value = lamp
       gap.set(THREE.MathUtils.lerp(L, MID, amount), THREE.MathUtils.lerp(R, MID, amount))

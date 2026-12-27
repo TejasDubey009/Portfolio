@@ -12,7 +12,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { play } from '../components/sound';
-import { light, RELIGHT, sunDepth } from './light';
+import { light, RELIGHT, sunDepth, lampDepth } from './light';
 import { createProps } from './props';
 import { createWall, PICTURES } from './wall';
 import { createCurtain } from './curtain';
@@ -21,7 +21,10 @@ import { createTime, skyAt, sunAt, HOURS } from './clock';
 import { createFairy } from './fairy';
 import { createPapers } from './papers';
 import { createFur } from './fur';
-import { LOWER, markSurfaces, patterns } from './lower';
+import { LOWER, markSurfaces, patterns, pile } from './lower';
+import { createTrees } from './trees';
+import { Air } from './air';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 import { createBoombox } from './models';
 import { createScreen } from './desk';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -31,15 +34,31 @@ const params = new URLSearchParams(location.search);
 const SHOT = params.has('shot');
 // The time a frame takes follows the number of pixels. 2.9 million (2160 x 1350) is what an ordinary laptop can draw 60 times a second;
 // at the full size of a Retina screen the same laptop manages 30.
-let quality = 1;   // comes down on a computer that cannot hold 60 frames a second, and stays there for this visit
-try { quality = Math.min(1, Math.max(0.6, +sessionStorage.getItem('room.quality') || 1)); } catch { /* storage blocked: work it out again */ }
-const pickDpr = () => quality * (SHOT ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 2, Math.max(0.75, Math.sqrt(2.92e6 / (innerWidth * innerHeight)))));
+// How much each computer is asked to do: detail (2 everything, 1 without the light in the air and the corners, 0 the plain
+// room) and sharpness. One that cannot keep up goes down a step, and stays there for this visit.
+const STEPS = [[2, 1], [2, 0.85], [1, 1], [1, 0.85], [1, 0.7], [0, 0.7], [0, 0.6]], LAST = STEPS.length - 1;
+const kept = (k, v) => { try { if (v !== undefined) sessionStorage.setItem('room.' + k, v); return +sessionStorage.getItem('room.' + k) || 0; } catch { return 0; } };
+const COARSE = matchMedia('(pointer: coarse)').matches;   // a finger rather than a mouse: phones and tablets
+const PHONE = COARSE && Math.min(screen.width, screen.height) < 620;
+function firstStep() {   // graphics built into the processor start lower: better a plainer room than a stutter
+  const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return LAST;
+  const name = gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) + ''; gl.getExtension('WEBGL_lose_context')?.loseContext();
+  if (/swiftshader|llvmpipe|basic render|software/i.test(name)) return LAST;
+  if (COARSE) return 2;
+  return /intel|uhd|iris|mali|adreno|powervr|videocore|vega|radeon(\(tm\))? graphics/i.test(name) ? 3 : 0;
+}
+let step = Math.min(LAST, Math.max(kept('step'), firstStep())), detail = STEPS[step][0];
+const pickDpr = () => STEPS[step][1] * (SHOT ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 2, Math.max(0.75, Math.sqrt(2.92e6 / (innerWidth * innerHeight)))));
+// No 3D here, or it has given up three times on this visit: the picture of the room stays, and it opens the portfolio.
+if (kept('lost') > 2 || !document.createElement('canvas').getContext('webgl2')) {
+  document.getElementById('loadbar').classList.add('gone'); document.getElementById('zoom').style.display = 'none';
+  const still = document.getElementById('poster'); still.style.cursor = 'pointer'; still.onclick = document.getElementById('skip').onclick;
+  await new Promise(() => {});   // nothing below this line runs
+}
 let DPR = pickDpr();
 const MAX_FOV = 61;                                   // the seat render covers 72°: what is left over on each side is there to be turned towards
 const B = (a) => new THREE.Vector3(a[0], a[2], -a[1]); // Blender (x, y, z-up) -> three (x, y-up, z)
-const COARSE = matchMedia('(pointer: coarse)').matches;   // a finger rather than a mouse: phones and tablets
 const WIDE_FOV = COARSE ? MAX_FOV : 66.8, TILT = COARSE ? 0 : 2.2;   // with a mouse the view is wider, and what that adds goes to the floor
-const PHONE = COARSE && Math.min(screen.width, screen.height) < 620;
 document.body.classList.toggle('touch', COARSE); document.body.classList.toggle('phone', PHONE);
 // phones get the same pictures and films in much lighter files
 const file = (name) => (PHONE ? '/room/small/' + name : '/room/' + name);
@@ -53,6 +72,14 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;           // the renders are already graded in Blender (AgX)
 document.body.prepend(renderer.domElement);
+// A graphics chip that is asked too much gets reset by the computer, and everything it held is gone: the canvas turns
+// black. The picture of the room covers that at once, and the room starts again, asking for less.
+let lost = false;
+renderer.domElement.addEventListener('webglcontextlost', () => {
+  lost = true; kept('lost', kept('lost') + 1); kept('step', Math.min(LAST, Math.max(step + 2, 4)));
+  const still = document.getElementById('poster'); still.style.transition = 'none'; still.classList.remove('gone');
+  if (!zoomed) setTimeout(() => location.reload(), 600);   // someone reading the portfolio is left in peace until they step back
+});
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x140c07);
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.02, 60);
@@ -92,7 +119,7 @@ function projector(c) {
 const PN = 0.1, PF = 14;
 const projA = projector(meta.camA);
 const roomMat = new THREE.ShaderMaterial({
-  uniforms: { ...light, ...patterns(renderer, PHONE), tLower: { value: texLower }, uHasLower: { value: 1 }, tA: { value: texA }, tAoff: { value: texA }, uVPa: { value: projA.vp }, tDa: { value: null },
+  uniforms: { ...light, ...patterns(renderer, detail < 2), tRefl: { value: null }, uReflVP: { value: new THREE.Matrix4() }, uRefl: { value: 0 }, tLower: { value: texLower }, uHasLower: { value: 1 }, tA: { value: texA }, tAoff: { value: texA }, uVPa: { value: projA.vp }, tDa: { value: null },
               uCa: { value: projA.cam.position.clone() },
               uLamp: light.uLampOn, uHasOff: { value: 0 },
               uB0: { value: 0.004 }, uBs: { value: 1.1 } },
@@ -102,7 +129,7 @@ const roomMat = new THREE.ShaderMaterial({
     void main(){ vSurf = surf; vN = normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vPa = uVPa * w; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: `
     uniform sampler2D tA, tAoff, tDa; uniform float uLamp, uHasOff, uB0, uBs;
-    uniform vec3 uCa; varying vec4 vPa; varying vec3 vW, vN;
+    varying vec4 vPa; varying vec3 vW, vN;
     ${RELIGHT}
     ${LOWER}
     // Surfaces are never perfectly even. This is a fine, colourless unevenness that averages out to nothing and only
@@ -151,7 +178,7 @@ const roomMat = new THREE.ShaderMaterial({
         vec3 c = texture2D(tA, ua).rgb;
         if (uHasOff > 0.5 && uLamp < 0.999) c = mix(texture2D(tAoff, ua).rgb, c, uLamp);
         c = repaint(c); vec4 low = lower(ua, ina, vW, ns, uLamp);   // where that covers all, the picture need not be worked out
-        gl_FragColor = vec4((low.a > 0.996 ? low.rgb : mix(relight(c, vW, ns), low.rgb, low.a)) * grain(vW), 1.0);
+        gl_FragColor = vec4((low.a > 0.996 ? low.rgb : mix(relight(c, vW, ns), low.rgb, low.a)) * grain(vW) * plaster(vW, ns), 1.0);
         return;
       }
       float ia = ina * seen(tDa, ua, vPa.w, slack(n, uCa, vPa.w, ${(2 * Math.tan(meta.camA.fov * Math.PI / 360) / 2048).toFixed(6)}));
@@ -160,7 +187,7 @@ const roomMat = new THREE.ShaderMaterial({
       if (uHasOff > 0.5 && uLamp < 0.999) col = mix(texture2D(tAoff, ca2).rgb, col, uLamp);
       if (ia < 0.02 && ina > 0.02) col = fill(tA, tAoff, uHasOff > 0.5 ? uLamp : 1.0, tDa, ua, vPa.w, col);
       col = repaint(col); vec4 low = lower(ua, ina, vW, ns, uLamp);
-      gl_FragColor = vec4((low.a > 0.996 ? low.rgb : mix(relight(col, vW, ns), low.rgb, low.a)) * grain(vW), 1.0);
+      gl_FragColor = vec4((low.a > 0.996 ? low.rgb : mix(relight(col, vW, ns), low.rgb, low.a)) * grain(vW) * plaster(vW, ns), 1.0);
     }`,
   side: THREE.DoubleSide,
 });
@@ -263,41 +290,18 @@ light.uWin.value.set(meta.window.x0, meta.window.x1, meta.window.z0, meta.window
 light.uWinZ.value = -meta.window.y;
 const props = createProps(renderer, scene, B(meta.lamp));
 sunDepth(renderer, scene, light.uSunDir.value, light.uWin.value, light.uWinZ.value);
+lampDepth(renderer, scene, detail ? 1024 : 512);
+createTrees(renderer, detail === 2 ? 2048 : 1024);
+if (detail) scene.add(pile(roomMat, detail === 2));
 await Promise.race([Promise.all(['900 40px "Public Sans"', '700 40px Caveat', '150px "Mrs Saint Delafield"', '150px "Mr De Haviland"'].map((f) => document.fonts.load(f, 'Tejaswi'))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
 const papers = createPapers({ scene, camera, contactShadow: props.contactShadow, play, calm: CALM, say: (words) => { document.getElementById('reading').textContent = words; document.body.classList.toggle('reading', !!words); } });
 props.targets.push(...papers.targets);
-const fur = createFur(scene, asSaved, projA.cam.position, roomMat.uniforms, PHONE ? 16000 : COARSE ? 40000 : 90000);
+const fur = createFur(scene, asSaved, projA.cam.position, roomMat.uniforms, PHONE ? 16000 : detail < 2 ? 40000 : 90000);
 const wall = createWall(scene, 8), curtain = createCurtain(scene);
 light.uGap.value = curtain.gap;
 
-// ---------------------------------------------------------------- live atmosphere: sun shaft, dust in the beam, fairy-light glow
-const SUN = B(meta.sunDir).normalize();
+// ---------------------------------------------------------------- live atmosphere: dust in the sun, fairy-light glow (the shafts themselves: air.js)
 const W = meta.window;
-const WIN = B([(W.x0 + W.x1) / 2, W.y - 0.04, (W.z0 + W.z1) / 2 + 0.1]);
-const BEAM_LEN = 2.6;
-const beamGroup = new THREE.Group();
-const beamMat = new THREE.ShaderMaterial({
-  uniforms: { uDay: light.uDay, uTime: { value: 0 }, uStrength: { value: 0.05 } },
-  vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  fragmentShader: `
-    uniform float uTime, uStrength, uDay; varying vec3 vP;
-    void main(){
-      float along = vP.z / ${BEAM_LEN.toFixed(2)};
-      float ex = 1.0 - smoothstep(0.10, 0.27, abs(vP.x));
-      float ey = 1.0 - smoothstep(0.25, 0.48, abs(vP.y));
-      float bars = 0.75 + 0.25 * smoothstep(0.02, 0.06, abs(vP.x)) * smoothstep(0.02, 0.06, abs(vP.y - 0.12));   // window cross
-      float fall = smoothstep(0.0, 0.08, along) * (1.0 - smoothstep(0.35, 1.0, along));
-      float shimmer = 0.85 + 0.15 * sin(vP.x * 9.0 + uTime * 0.6) * sin(vP.y * 7.0 - uTime * 0.4);
-      float a = ex * ey * bars * fall * shimmer * uStrength;
-      gl_FragColor = vec4(mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.93, 0.80), uDay) * a, a);
-    }`,
-  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-});
-{
-  const geo = new THREE.BoxGeometry(0.56, 0.98, BEAM_LEN, 1, 1, 1); geo.translate(0, 0, BEAM_LEN / 2);
-  const beam = new THREE.Mesh(geo, beamMat); beam.renderOrder = 5; beamGroup.add(beam);
-  beamGroup.position.copy(WIN); beamGroup.lookAt(WIN.clone().add(SUN)); scene.add(beamGroup);
-}
 // dust: only motes that sit inside the sunbeam (traced back to the window opening)
 const dustMat = new THREE.ShaderMaterial({
   uniforms: { uTime: { value: 0 }, uDpr: { value: DPR }, uShade: { value: 0 } },
@@ -355,12 +359,15 @@ function placeMoon() {
 placeMoon();
 
 // ---------------------------------------------------------------- post: gentle bloom, vignette, grain
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth * DPR, innerHeight * DPR, { type: THREE.HalfFloatType, samples: devicePixelRatio < 1.5 ? 4 : 0 }));   // smooth edges where pixels are large; Retina does not need it and it costs a lot there
+// smooth edges where pixels are large; Retina does not need it and it costs a lot there
+const smooth = () => (devicePixelRatio < 1.5 && detail ? (detail === 2 ? 4 : 2) : 0);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth * DPR, innerHeight * DPR, { type: THREE.HalfFloatType, samples: smooth(), depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) }));
 composer.setPixelRatio(DPR); composer.setSize(innerWidth, innerHeight);
 composer.addPass(new RenderPass(scene, camera));
+const air = new Air(camera); air.enabled = detail === 2; composer.addPass(air);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.22, 0.7, 0.82);
 const sizeBloom = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => sizeBloom(w / 2, h / 2);   // a glow is soft anyway: half size looks the same and is far cheaper
-composer.addPass(bloom);
+bloom.enabled = detail > 0; composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const finish = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uSun: { value: new THREE.Vector4() }, tRays: { value: null } },
@@ -405,6 +412,26 @@ finish.render = (gl, to, from, ...rest) => {
   drawFinish(gl, to, from, ...rest);
 };
 composer.addPass(finish);
+
+// ---------------------------------------------------------------- the desk top as a mirror
+// The chair stays put and only the head turns, so what the desk reflects at a spot does not change as one looks round.
+// One wide picture of it is enough, taken again only when the light or the screen changes.
+const mirror = new Reflector(new THREE.PlaneGeometry(1.65, 0.7), { textureWidth: 1536, textureHeight: 640, multisample: 0, clipBias: 0 });
+mirror.rotation.x = -Math.PI / 2; mirror.position.set(0.15, 0.7606, -0.4); mirror.updateMatrixWorld();
+Object.assign(mirror.getRenderTarget().texture, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+const mirrorCam = new THREE.PerspectiveCamera(24, 2.4, 0.05, 20);
+let mirrored = '', mirrorAt = -9;
+function reflect(t) {
+  if (!detail || zoom || zoomed) return;
+  const now = [lampCur, dayCur, nightCur, noonCur, curtain.amount, light.uFairy.value, fairy.mode, Math.min(bootT, 4.3), saver].map((v) => (typeof v === 'number' ? v.toFixed(2) : v)).join();
+  if (now === mirrored || t - mirrorAt < 0.12) return;
+  mirrored = now; mirrorAt = t;
+  const u = roomMat.uniforms; u.uRefl.value = 0; u.tRefl.value = null;   // it cannot be read while it is being drawn
+  mirrorCam.position.copy(camPos0); mirrorCam.lookAt(mirror.position); mirrorCam.updateMatrixWorld();
+  mirror.forceUpdate = true; mirror.onBeforeRender(renderer, scene, mirrorCam);
+  u.uReflVP.value.copy(mirror.material.uniforms.textureMatrix.value).multiply(mirror.matrixWorld.clone().invert());
+  u.tRefl.value = mirror.getRenderTarget().texture; u.uRefl.value = 1;
+}
 
 // ---------------------------------------------------------------- handwriting on the sticky notes
 // two sticky notes on the wall beside the screen
@@ -750,6 +777,7 @@ function enter(fast, target) {
 }
 function leave() {
   if (zoom || !zoomed) return;
+  if (lost) { location.reload(); return; }
   iframe.blur(); crt.inert = true; lastInput = performance.now();
   zoomed = false; document.body.classList.remove('zoomed'); crt.classList.remove('on'); radio.volume = 0.55;
   zoom = { t0: performance.now(), dur: CALM ? 1 : 1500, from: camera.position.clone(), fromLook: screenCenter.clone(), to: camPos0.clone(), toLook: lookTarget.clone(), upFrom: UP, upTo: camUp.clone(), fovFrom: camera.fov, fovTo: roomFov(), dir: 'out' };
@@ -879,33 +907,36 @@ const look = new THREE.Vector3(), par = new THREE.Vector3();
 setTimeout(() => { if (bootT < 0) { bootT = 0; power = 0.001; } }, SHOT ? 0 : 900);
 setTimeout(() => { if (!zoom && !zoomed) hint.classList.add('on'); }, 2400);
 if (COARSE) setTimeout(() => hint.classList.remove('on'), 9000);
-let pickedAt = 0, pace = [], paceFrom = 0, shownAt = Infinity;
+let pickedAt = 0, pace = [], paceFrom = 0, shownAt = Infinity, ticked = 0;
 function keepPace(ms, now) {
-  // idle frames are skipped on purpose, and loading or a hidden tab says nothing about speed
-  if (SHOT || ms > 120 || now - shownAt < 1200 || now - lastInput > 1400) { pace.length = 0; return; }
-  if (pace.push(ms) < 45) return;
+  if (SHOT || document.hidden || ms > 1500 || now - shownAt < 1200) { pace.length = 0; return; }   // loading or a hidden tab says nothing about speed
+  pace.push(ms); const slow = pace.length > 4 && pace.every((x) => x > 90);
+  if (pace.length < 45 && !slow) return;
   // best is close to what the display itself allows, so a 50 Hz screen is not mistaken for a slow computer; a few late
   // frames are a hiccup, a quarter of them is a computer that cannot keep up
-  const best = [...pace].sort((a, b) => a - b)[4], late = pace.filter((x) => x > Math.max(17.5, best * 1.4)).length; pace.length = 0;
-  if (late > 11 && DPR > 1.1 && now - paceFrom > 700) {
-    paceFrom = now; quality *= 0.85; sizeAll();   // one clear step: each change of size is a hiccup of its own
-    try { sessionStorage.setItem('room.quality', quality); } catch { /* worked out again next time */ }
-  }
+  const by = [...pace].sort((a, b) => a - b), late = pace.filter((x) => x > Math.max(17.5, by[4] * 1.4)).length, mid = by[by.length >> 1]; pace.length = 0;
+  if (step < LAST && now - paceFrom > 700 && (late > 11 || mid > 21)) { paceFrom = now; easeOff(mid > 60 ? LAST : mid > 34 || step === 1 ? 2 : 1); }
+}
+function easeOff(n) {
+  step = Math.min(LAST, step + n); detail = STEPS[step][0]; kept('step', step);
+  air.enabled = detail === 2; if (!detail) { roomMat.uniforms.uRefl.value = 0; bloom.enabled = false; }
+  for (const rt of [composer.renderTarget1, composer.renderTarget2]) rt.samples = smooth();
+  sizeAll();
 }
 function kick() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
 function frame(now) {
+  keepPace(now - ticked, now); ticked = now;
   // while the room just sits there (no pointer movement, no camera move) the slow drift, dust and twinkle are drawn at
   // half rate: it looks the same and halves the load
   if (!SHOT && !firstFrame && !zoom && !zoomed && now - lastInput > 1500 && now - lastTurn > 200 && (halfTick = !halfTick)) { requestAnimationFrame(frame); return; }
-  const before = last, dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const t = (now - t0) / 1000;
   if (bootT >= 0) { bootT += SHOT ? 6 : dt; power = Math.min(1, power + dt * 1.6); if (SHOT) power = 1; }
   saver = !zoom && !zoomed && now - lastInput > 45000;
   drawScreen(dt);
   crtMat.uniforms.uPower.value = power;
-  beamMat.uniforms.uTime.value = t; dustMat.uniforms.uTime.value = t; finish.uniforms.uTime.value = t;
+  dustMat.uniforms.uTime.value = t; finish.uniforms.uTime.value = t;
   if (pendingMove && now - pickedAt > 40) { pickedAt = now; setHover(pick(pendingMove[0], pendingMove[1]), pendingMove[0], pendingMove[1]); pendingMove = null; }
-  keepPace(now - before, now);
   lampCur += (lampTarget - lampCur) * Math.min(1, dt * 14); if (Math.abs(lampTarget - lampCur) < 0.002) lampCur = lampTarget;
   light.uLampOn.value = lampCur;
   const sky = skyAt(time.hours()), step = Math.min(1, dt * 2.6);
@@ -913,10 +944,10 @@ function frame(now) {
   sunAt(time.hours(), light.uSunAt.value); light.uSunAt.value.z *= Math.max(dayCur, (1 - nightCur) * 0.75); light.uClock.value = t;
   noonCur += (sky.day * (1 - light.uSunAt.value.z) - noonCur) * step; light.uNoon.value = noonCur;
   fairy.update(t, dt, CALM);
-  curtain.update(dt, dayCur - nightCur * 0.08, (1 - dayCur) * (1 - nightCur), lampCur);   // a touch below evening: no light behind the cloth at night
+  curtain.update(dt, (1 - dayCur) * (1 - nightCur), lampCur);
   const shut = curtain.amount, room = dayCur * (1 - 0.24 * shut);   // by day the light still comes through the cloth
   light.uSky.value = dayCur; light.uNight.value = nightCur; light.uShade.value = shut; light.uDay.value = room; dustMat.uniforms.uShade.value = Math.max(shut, nightCur * 0.7);
-  beamMat.uniforms.uStrength.value = (0.05 + dayCur * 0.09 + light.uSunAt.value.z * light.uSunAt.value.w * 0.10 * (1 - dayCur * 0.7)) * (1 - shut) * (1 - nightCur); bloom.strength = 0.22 - room * 0.12;
+  air.work.material.uniforms.uBeam.value = 1.7 * (0.05 + dayCur * 0.09 + light.uSunAt.value.z * light.uSunAt.value.w * 0.10 * (1 - dayCur * 0.7)) * (1 - shut) * (1 - nightCur); bloom.strength = 0.22 - room * 0.12;
   radio.update(t, dt, room); props.update(t, dt, room, lampCur, time.date());
   if (!zoom && !zoomed) camera.updateMatrixWorld(); papers.update(t, dt, room); fur.update(camera, view.z, innerHeight * DPR); wall.update(room);
   if (zoom) {
@@ -944,11 +975,13 @@ function frame(now) {
   const sunNow = light.uSunAt.value, onScreen = par.set(sunNow.x, sunNow.y, light.uWinZ.value - 1.6).project(camera);
   finish.uniforms.uSun.value.set(onScreen.x * 0.5 + 0.5, onScreen.y * 0.5 + 0.5, zoomed || CALM && zoom ? 0 : sunNow.z * (1 - shut) * (1 - 0.2 * dayCur), sunNow.w);
   const live = zoomed && !zoom && crt.classList.contains('on');
+  reflect(t);
   composer.render();
   if (firstFrame) { firstFrame = false; shownAt = now; finer = extras(); poster.classList.add('gone'); document.getElementById('loadbar').classList.add('gone');  }
   if (live && now - revealAt > 700) { running = false; return; }
   requestAnimationFrame(frame);
 }
+if (import.meta.env.DEV) window.__r = { air, get step() { return step; }, composer, renderer, scene, camera, bloom, finish, light, THREE };   // for the test scripts
 kick();
 writeNotes();
 new Promise((ok) => { const see = () => (finer ? ok(finer) : setTimeout(see, 50)); see(); }).then(() => Promise.all([wall.ready, papers.ready])).then(() => { window.__ready = true; });   // for the script that takes the loading picture
