@@ -3,6 +3,7 @@
 // public/room/paper.crumple: 22 moments from flat to ball, then the same sheet let go of, with the creases it kept.
 // The fine folds, too small for the mesh, are a picture of light falling on them from the same side (creases.webp).
 import * as THREE from 'three'
+import { fonts } from './fonts'
 
 const files = import.meta.glob('/papers/*.{jpg,jpeg,png,webp,JPG,JPEG,PNG,WEBP}', { query: '?url', import: 'default', eager: true })
 const texts = import.meta.glob('/papers/*.txt', { query: '?raw', import: 'default', eager: true })
@@ -15,7 +16,7 @@ const smooth = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3
 
 // Unpack the recorded movement: numbers stored as differences, low bytes first and then high bytes, so that they squeeze well.
 async function recording() {
-  const res = await fetch('/room/paper.crumple')
+  const res = await fetch(`/room/paper.crumple?v=${import.meta.env.VITE_ROOM_V}`)
   if (!res.ok) throw new Error(`paper.crumple: ${res.status}`)
   const raw = new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), n = raw.length / 2, frames = []
   let last = new Int32Array(N * 3)
@@ -39,8 +40,9 @@ const folds = new Image()
 const PALE = 0.78 // how light a flat spot is in that picture
 
 async function write(g, n) {
+  await fonts
   const words = await page(g, n)
-  folds.src = '/room/creases.webp'
+  folds.src = `/room/creases.webp?v=${import.meta.env.VITE_ROOM_V}`
   await folds.decode().then(() => {
     g.globalCompositeOperation = 'multiply'
     g.drawImage(folds, 0, 0, g.canvas.width, g.canvas.height)

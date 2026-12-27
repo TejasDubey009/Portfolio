@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { LAMPLIGHT } from './light'
 import { SURFACES } from './surfaces'
+import { soon } from './prepare'
 
 export const LOWER_TOP = 0.72 // the picture covers this much of the chair's view, from the bottom
 
@@ -51,8 +52,8 @@ const ART = /* glsl */ `
   }
 `
 // The drawing on the rug, white where the pile is light.
-function card() {
-  const c = document.createElement('canvas'), g = c.getContext('2d'), M = 890 // points to a metre
+function card(M = 890, options) { // M: points to a metre
+  const c = document.createElement('canvas'), g = c.getContext('2d', options)
   c.width = 2.3 * M; c.height = 1.6 * M
   g.fillStyle = '#000'
   g.fillRect(0, 0, c.width, c.height)
@@ -68,16 +69,19 @@ function card() {
   const corner = (x, y, turn) => { g.save(); g.translate(x * M, y * M); g.rotate(turn); g.font = `900 ${0.25 * M}px Rockwell, "Rockwell Nova", Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText('A', 0, 0.085 * M); g.restore(); spade(x - Math.sin(turn) * 0.19, y + Math.cos(turn) * 0.19, 0.15, turn) }
   spade(1.06, 0.60, 0.46)
   corner(0.285, 0.56, 0); corner(2.02, 1.02, Math.PI)
+  return c
+}
+function cardTexture() {
+  const c = card()
   const t = new THREE.CanvasTexture(c)
   t.anisotropy = 4
   return t
 }
 // The rug's pile as a real surface: a fine grid lifted by a height map, with the drawing clipped lower than the rest.
 export function pile(material, fine) {
-  const nx = fine ? 300 : 150, nz = fine ? 208 : 104, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true })
-  c.width = nx + 1; c.height = nz + 1
-  g.drawImage(card().image, 0, 0, c.width, c.height)
-  const ink = g.getImageData(0, 0, c.width, c.height).data, hash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v) }
+  const nx = fine ? 300 : 150, nz = fine ? 208 : 104
+  // drawn at that size in ordinary memory: reading it back from the graphics chip would mean waiting for all the chip has to do
+  const c = card((nx + 1) / 2.3, { willReadFrequently: true }), ink = c.getContext('2d').getImageData(0, 0, nx + 1, nz + 1).data, hash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v) }
   const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), s = (t) => t * t * (3 - 2 * t), u = s(x - i), v = s(y - j); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v }
   const geo = new THREE.PlaneGeometry(2.3, 1.6, nx, nz).rotateX(-Math.PI / 2).translate(0.25, 0.0084, 0.15), p = geo.attributes.position, surf = new Uint8Array(p.count * 4)
   for (let i = 0; i < p.count; i++) {
@@ -91,8 +95,9 @@ export function pile(material, fine) {
   return new THREE.Mesh(geo, material)
 }
 export function patterns(renderer, small) {
-  const tCard = { value: card() }
-  const scene = new THREE.Scene(), cam = new THREE.Camera(), max = renderer.capabilities.getMaxAnisotropy(), out = {}, k = small ? 0.5 : 1
+  const tCard = { value: cardTexture() }
+  const cam = new THREE.Camera(), max = renderer.capabilities.getMaxAnisotropy(), out = {}, k = small ? 0.5 : 1
+  let left = 4
   for (const [name, w, h, body] of [
     ['tWood', 2048, 1024, 'c = vec3(woody(vUv.x * 2.0, vUv.y, 0.0) * 0.5);'],
     ['tPlanks', 2560, 2048, 'c = sqrt(planks(vUv * vec2(3.6, 3.2) + vec2(-1.6, -0.8)));'],
@@ -105,16 +110,9 @@ export function patterns(renderer, small) {
     const mat = new THREE.ShaderMaterial({ uniforms: { tCard }, depthTest: false, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `varying vec2 vUv; ${ART} void main(){ vec3 c; ${body} gl_FragColor = vec4(c, 1.0); }` })
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat)
     quad.frustumCulled = false
-    scene.add(quad)
-    renderer.setRenderTarget(to)
-    renderer.render(scene, cam)
-    scene.remove(quad)
-    mat.dispose()
-    quad.geometry.dispose()
+    soon(renderer, quad, { alone: true, then() { renderer.setRenderTarget(to); renderer.render(quad, cam); renderer.setRenderTarget(null); mat.dispose(); quad.geometry.dispose(); if (!--left) tCard.value.dispose() } })
     out[name] = { value: to.texture }
   }
-  renderer.setRenderTarget(null)
-  tCard.value.dispose()
   return out
 }
 
@@ -160,8 +158,8 @@ export const LOWER = /* glsl */ `
     return vSurf.rgb * vSurf.rgb * WARM * dot(pic, LUMA) / 0.266;
   }
   // the colour here, and in a how much of it to use in place of the picture
-  vec4 lower(vec2 ua, float ina, vec3 p, vec3 n, float lamp){
-    float kind = floor(vSurf.a * 255.0 + 0.5); if (kind < 0.5 || (kind > 9.5 && kind < 14.5) || uHasLower < 0.5 || abs(ua.x - 0.5) > 0.56 || ua.y < -0.06 || ua.y > ${LOWER_TOP.toFixed(2)}) return vec4(0.0);
+  vec4 lower(vec2 ua, vec3 p, vec3 n, float lamp){
+    float kind = floor(vSurf.a * 255.0 + 0.5); if (kind < 0.5 || (kind > 9.5 && kind < 14.5) || uHasLower < 0.5 || abs(ua.x - 0.5) > 0.66 || ua.y < -0.06 || ua.y > ${LOWER_TOP.toFixed(2)}) return vec4(0.0);
     vec3 c = vSurf.rgb * vSurf.rgb; float w = 1.0, eveW = 1.0;
     if (kind < 1.5) {}
     else if (kind < 2.5) {
@@ -187,5 +185,5 @@ export const LOWER = /* glsl */ `
     if (kind > 2.5 && kind < 3.5 && n.y > 0.3) c *= max(1.0 + 1.2 * (dot(n, vec3(0.44, 0.78, 0.44)) - 0.78), 0.35);   // each tuft has a light side
     vec3 done = lowLight(c, ua, p, n, lamp) + own;
     if (kind > 3.5 && kind < 4.5 && n.y > 0.9 && p.y > 0.755) done = mirrored(done, p, woody(p.x, p.z * 0.9, 3.0) - 1.0);
-    return vec4(done, w * (kind < 2.5 && p.y > 0.7 && p.x < 0.95 ? ina : 1.0) * mix(eveW, 1.0, uDay));
+    return vec4(done, w * mix(eveW, 1.0, uDay));
   }`

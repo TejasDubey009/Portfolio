@@ -12,8 +12,7 @@ export function lit(color, { map = null, gloss = 0, tight = 40, alpha = false, o
   return new THREE.ShaderMaterial({
     transparent: alpha,
     depthWrite: !alpha,
-    defines: { ...(map && { MAP: 1 }) },
-    uniforms: { ...light, uColor: { value: new THREE.Color(...color) }, tMap: { value: map }, uGloss: { value: gloss }, uTight: { value: tight }, uAlpha: { value: opacity } },
+    uniforms: { ...light, uColor: { value: new THREE.Color(...color) }, tMap: { value: map }, uMap: { value: +!!map }, uGloss: { value: gloss }, uTight: { value: tight }, uAlpha: { value: opacity } },
     vertexShader: `
       varying vec2 vUv; varying vec3 vN, vP;
       void main(){
@@ -24,14 +23,12 @@ export function lit(color, { map = null, gloss = 0, tight = 40, alpha = false, o
         vec4 w = m * vec4(position, 1.0); vUv = uv; vP = w.xyz; vN = mat3(m) * normal; gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: `
-      uniform vec3 uColor; uniform sampler2D tMap; uniform float uGloss, uTight, uAlpha; varying vec2 vUv; varying vec3 vN, vP;
+      uniform vec3 uColor; uniform sampler2D tMap; uniform float uGloss, uTight, uAlpha, uMap; varying vec2 vUv; varying vec3 vN, vP;
       ${RELIGHT}
       ${LAMPLIGHT}
       void main(){
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), v = normalize(cameraPosition - vP), c = uColor; float a = 1.0;
-        #ifdef MAP
-        vec4 t = texture2D(tMap, vUv); c *= t.rgb; a = t.a;
-        #endif
+        vec4 t = texture2D(tMap, vUv); if (uMap > 0.5) { c *= t.rgb; a = t.a; }
         float front = 0.50 + 0.40 * max(n.y, 0.0) + 0.24 * max(n.z, 0.0) + 0.10 * n.x;
         vec3 w = vec3(1.25, 1.55, uWinZ + 0.1) - vP, wd = normalize(w); float spill = max(dot(n, wd), 0.0) / (0.55 + dot(w, w));
         float lamp = lampAt(vP, n), dusk = (1.0 - uSky) * (1.0 - uNight), open = 1.0 - 0.45 * uShade;
@@ -314,7 +311,7 @@ function collage(g, w, h) {
 export function createPhone(at, turn) {
   const { group } = kit(at, turn), black = lit([0.017, 0.017, 0.018], { gloss: 0.16, tight: 22 }), satin = lit([0.034, 0.034, 0.037], { gloss: 0.42, tight: 40 }), jet = lit([0.006, 0.006, 0.008], { gloss: 0.9, tight: 140 }), rim = lit([0.17, 0.17, 0.18], { gloss: 0.8, tight: 60 })
   const looks = { bumper: black, keys: black, body: satin, bar: lit([0.085, 0.085, 0.092], { gloss: 0.55, tight: 26 }), panel: jet, pill: jet, mic: jet, rims: rim, flashring: rim, inner: lit([0.060, 0.060, 0.070], { gloss: 0.6 }), lens: lit([0.018, 0.026, 0.070], { gloss: 1, tight: 180 }), flash: lit([0.86, 0.80, 0.62], { gloss: 0.4 }) }
-  new GLTFLoader().load('/room/pixel8.glb', (file) => file.scene.traverse((o) => { if (o.isMesh) o.material = looks[o.name] ?? looks[o.name.replace(/_\d+$/, '')] ?? black }) || group.add(file.scene), undefined, (e) => console.error('The phone could not be loaded.', e))
+  new GLTFLoader().load(`/room/pixel8.glb?v=${import.meta.env.VITE_ROOM_V}`, (file) => file.scene.traverse((o) => { if (o.isMesh) o.material = looks[o.name] ?? looks[o.name.replace(/_\d+$/, '')] ?? black }) || group.add(file.scene), undefined, (e) => console.error('The phone could not be loaded.', e))
   {
     // the picture lies just under the gloss, in the two openings of the case
     const c = document.createElement('canvas'), t = new THREE.CanvasTexture(c), g = c.getContext('2d'), w = 900, h = 2025, mm = h / 141.75

@@ -2,6 +2,7 @@
 // of these is a flat print laid just in front of the original. Space 1 shows posters/1.jpg (or png, webp) and so on;
 // a space with no picture yet shows its number.
 import * as THREE from 'three'
+import { fonts } from './fonts'
 
 const SANS = '"Public Sans", system-ui, sans-serif'
 
@@ -50,6 +51,7 @@ const space = (n, fix = () => {}) => async (g, h) => {
     g.setLineDash([3, 2.4])
     line(g, 'rgba(70,48,24,.5)', 0.7, () => g.rect(7, 7, 86, h - 14))
     g.setLineDash([])
+    await fonts
     g.fillStyle = 'rgba(70,48,24,.82)'
     g.font = `800 52px ${SANS}`
     g.textAlign = 'center'

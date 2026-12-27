@@ -12,21 +12,23 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { play } from '../components/sound';
-import { light, RELIGHT, sunDepth, lampDepth } from './light';
+import { light, RELIGHT, sunDepth, lampDepth, prepareDepths, flat } from './light';
+import { soon, sample, pass, drawnInto, atLast, allReady } from './prepare';
 import { createProps } from './props';
 import { createWall, PICTURES } from './wall';
+import { fonts } from './fonts';
 import { createCurtain } from './curtain';
 import { createRadio } from './radio';
 import { createTime, skyAt, sunAt, HOURS } from './clock';
 import { createFairy } from './fairy';
 import { createPapers } from './papers';
-import { createFur } from './fur';
+import { createFur, furMaterial } from './fur';
 import { LOWER, markSurfaces, patterns, pile } from './lower';
 import { createTrees } from './trees';
 import { Air } from './air';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createBoombox } from './models';
-import { createScreen } from './desk';
+import { createBoombox, rendered } from './models';
+import { createScreen, lit } from './desk';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import './room.css';
 
@@ -58,10 +60,11 @@ if (kept('lost') > 2 || !document.createElement('canvas').getContext('webgl2')) 
 let DPR = pickDpr();
 const MAX_FOV = 61;                                   // the seat render covers 72°: what is left over on each side is there to be turned towards
 const B = (a) => new THREE.Vector3(a[0], a[2], -a[1]); // Blender (x, y, z-up) -> three (x, y-up, z)
-const WIDE_FOV = COARSE ? MAX_FOV : 66.8, TILT = COARSE ? 0 : 2.2;   // with a mouse the view is wider, and what that adds goes to the floor
+const WIDE_FOV = COARSE ? MAX_FOV : 76.7, TILT = COARSE ? 0 : 2.2;   // with a mouse the view is wider, and what that adds goes to the floor
 document.body.classList.toggle('touch', COARSE); document.body.classList.toggle('phone', PHONE);
 // phones get the same pictures and films in much lighter files
-const file = (name) => (PHONE ? '/room/small/' + name : '/room/' + name);
+const V = '?v=' + import.meta.env.VITE_ROOM_V;   // changes with the files, so browsers may keep them for good (vercel.json)
+const file = (name) => (PHONE ? '/room/small/' : '/room/') + name + V;
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const time = createTime(params.get('time'));
 let { day: dayCur, night: nightCur } = skyAt(time.hours()), noonCur = 0;
@@ -84,30 +87,99 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x140c07);
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.02, 60);
 
+// ---------------------------------------------------------------- post: gentle bloom, vignette, grain
+// smooth edges where pixels are large; Retina does not need it and it costs a lot there
+const smooth = () => (devicePixelRatio < 1.5 && detail ? (detail === 2 ? 4 : 2) : 0);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth * DPR, innerHeight * DPR, { type: THREE.HalfFloatType, samples: smooth(), depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) }));
+composer.setPixelRatio(DPR); composer.setSize(innerWidth, innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+const air = new Air(camera); air.enabled = detail === 2; composer.addPass(air);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.22, 0.7, 0.82);
+const sizeBloom = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => sizeBloom(w / 2, h / 2);   // a glow is soft anyway: half size looks the same and is far cheaper
+bloom.enabled = detail > 0; composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const finish = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uSun: { value: new THREE.Vector4() }, tRays: { value: null } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse, tRays; uniform float uTime; uniform vec2 uRes; uniform vec4 uSun; varying vec2 vUv;   // uSun: place on screen, strength, redness
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      if (uSun.z > 0.004) c += texture2D(tRays, vUv).rgb;
+      vec2 q = vUv - 0.5; c *= 1.0 - 0.75 * dot(q, q);
+      c += (h(vUv * uRes + fract(uTime) * 91.0) - 0.5) * 0.016;
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+});
+// Sun rays, worked out at a quarter of the size (they are soft) from the finished picture and added by the pass above.
+// From each spot, walk to the sun and add up how much of its glare is in sight on the way. The window bars, the plant
+// and the curtains get in between, which is what splits it into shafts.
+const raysTo = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+const rays = new FullScreenQuad(new THREE.ShaderMaterial({
+  uniforms: { tDiffuse: { value: null }, uTime: finish.uniforms.uTime, uRes: finish.uniforms.uRes, uSun: finish.uniforms.uSun },
+  vertexShader: finish.material.vertexShader,
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; uniform vec4 uSun; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){
+      vec2 to = uSun.xy - vUv, asp = vec2(uRes.x / uRes.y, 1.0); float far = length(to * asp), sum = 0.0, jit = h(vUv * uRes);
+      for (int i = 0; i < 32; i++){
+        vec2 u = vUv + to * (float(i) + jit) / 32.0; if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) continue;
+        sum += smoothstep(0.84, 1.0, dot(texture2D(tDiffuse, u).rgb, vec3(0.33))) * (1.0 - smoothstep(0.02, 0.30, length((uSun.xy - u) * asp)));
+      }
+      gl_FragColor = vec4(mix(vec3(1.0, 0.92, 0.76), vec3(1.0, 0.70, 0.40), uSun.w) * sum / 32.0 * uSun.z * 1.15 * exp(-far * 1.7), 1.0);
+    }`,
+}));
+finish.uniforms.tRays.value = raysTo.texture;
+const drawFinish = finish.render.bind(finish);
+finish.render = (gl, to, from, ...rest) => {
+  if (finish.uniforms.uSun.value.z > 0.004) {
+    const w = Math.ceil(from.width / 4), h = Math.ceil(from.height / 4); if (raysTo.width !== w || raysTo.height !== h) raysTo.setSize(w, h);
+    rays.material.uniforms.tDiffuse.value = from.texture; gl.setRenderTarget(raysTo); rays.render(gl);
+  }
+  drawFinish(gl, to, from, ...rest);
+};
+composer.addPass(finish);
+
+// None of this waits for the room's files, so the graphics chip can start on it while they are on their way.
+{
+  drawnInto(composer.renderTarget1);
+  const out = composer.passes.find((p) => p instanceof OutputPass); out.material.defines = { SRGB_TRANSFER: '' };   // as it sets them itself, at its first frame
+  const quads = [out.material, rays.material];
+  if (air.enabled) quads.push(air.work.material, air.blur.material, air.add.material);
+  if (bloom.enabled) quads.push(bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial);
+  for (const m of quads) soon(renderer, pass(m), { alone: true });
+  soon(renderer, pass(finish.material), { alone: true, screen: true });
+  prepareDepths(renderer);
+  for (const m of [lit([1, 1, 1]), lit([1, 1, 1], { alpha: true }), rendered({})]) soon(renderer, sample(m));
+}
+
 // ---------------------------------------------------------------- load
 const bar = document.querySelector('#loadbar i');
 const prog = { meta: 0, glb: 0, a: 0 };
 const showP = () => { bar.style.width = Math.round(4 + 172 * (prog.meta * 0.05 + prog.glb * 0.45 + prog.a * 0.5)) + 'px'; };
-const texLoader = new THREE.TextureLoader();
+const texLoader = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });   // unpacks them beside the page
 function loadTex(url) {
-  return texLoader.loadAsync(url).then((t) => {
+  return texLoader.loadAsync(url).then((image) => {
+    const t = new THREE.Texture(image); t.flipY = false; t.needsUpdate = true;
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = true;
     return t;
   });
 }
 const draco = new DRACOLoader().preload();   // fetched beside the room, not after it
 const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
-let texLower;
-const [meta, gltf, texA] = await Promise.all([
-  fetch('/room/room.json').then((r) => r.json()).then((m) => { prog.meta = 1; showP(); return m; }),
-  gltfLoader.loadAsync('/room/room.glb', (e) => { if (e.total) { prog.glb = e.loaded / e.total; showP(); } }).then((g) => { prog.glb = 1; showP(); return g; }),
+const files = Promise.all([
+  gltfLoader.loadAsync('/room/room.glb' + V, (e) => { if (e.total) { prog.glb = e.loaded / e.total; showP(); } }).then((g) => { prog.glb = 1; showP(); return g; }),
   loadTex(file('projA.webp')).then((t) => { prog.a = 1; showP(); return t; }),
-  loadTex('/room/small/lower.webp').then((t) => { t.colorSpace = THREE.NoColorSpace; texLower = t; }),   // the full one follows
+  loadTex('/room/small/lower.webp' + V).then((t) => { t.colorSpace = THREE.NoColorSpace; return t; }),   // the full one follows
 ]);
+files.catch(() => {});   // it is waited for at the end, where a failure is reported
+const meta = await fetch('/room/room.json' + V).then((r) => r.json()); prog.meta = 1; showP();
 // What the first look does without: the light in full detail, and the moon (the curtains start closed).
 const extras = () => Promise.all([
-  !PHONE && loadTex('/room/lower.webp').then(async (t) => { await t.image.decode?.(); texLower.dispose(); texLower.image = t.image; texLower.needsUpdate = true; kick(); }),
-  loadTex('/room/moon.webp').then((t) => { t.colorSpace = THREE.NoColorSpace; light.tMoon.value = t; kick(); }),
+  !PHONE && loadTex('/room/lower.webp' + V).then((t) => { const { value } = roomMat.uniforms.tLower; value.dispose(); value.image = t.image; value.needsUpdate = true; kick(); }),
+  loadTex('/room/moon.webp' + V).then((t) => { t.colorSpace = THREE.NoColorSpace; light.tMoon.value = t; kick(); }),
 ]).catch((e) => console.error('Some of the finer pictures could not be loaded.', e));
 
 function projector(c) {
@@ -119,7 +191,8 @@ function projector(c) {
 const PN = 0.1, PF = 14;
 const projA = projector(meta.camA);
 const roomMat = new THREE.ShaderMaterial({
-  uniforms: { ...light, ...patterns(renderer, detail < 2), tRefl: { value: null }, uReflVP: { value: new THREE.Matrix4() }, uRefl: { value: 0 }, tLower: { value: texLower }, uHasLower: { value: 1 }, tA: { value: texA }, tAoff: { value: texA }, uVPa: { value: projA.vp }, tDa: { value: null },
+  defines: { VIEW: 1 },
+  uniforms: { ...light, ...patterns(renderer, detail < 2), tRefl: { value: null }, uReflVP: { value: new THREE.Matrix4() }, uRefl: { value: 0 }, tLower: { value: null }, uHasLower: { value: 1 }, tA: { value: null }, tAoff: { value: null }, uVPa: { value: projA.vp }, tDa: { value: null },
               uCa: { value: projA.cam.position.clone() },
               uLamp: light.uLampOn, uHasOff: { value: 0 },
               uB0: { value: 0.004 }, uBs: { value: 1.1 } },
@@ -168,35 +241,40 @@ const roomMat = new THREE.ShaderMaterial({
       }
       return n > 0.0 ? acc / n : fallback * 0.5;
     }
+    vec3 pic(sampler2D t, vec2 uv, float haze){ vec3 c = texture2D(t, uv).rgb; return haze > 0.0 ? textureLod(t, uv, haze).rgb : c; }
     void main(){
       vec2 ua = vPa.xy / vPa.w * 0.5 + 0.5;
       vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
       float ina = inside(ua, vPa.w);
+      vec2 past = max(max(-ua, ua - 1.0), 0.0), turn = vec2(ua.x < 0.5 ? 0.02 : 0.003, 0.01), um = clamp(ua, 0.0, 1.0) + sign(0.5 - ua) * turn * (1.0 - exp(-past / turn));   // the wide view sees a little past the picture: there its edge carries on, turned back and ever slower
+      float haze = ua.x > 0.5 ? 7.0 * smoothstep(0.0, 0.02, past.x) : 0.0;   // on the right that edge is curtain, sill and rail: they melt into one
       vec3 ns = dot(vN, vN) > 0.1 ? normalize(vN) : n; if (dot(ns, n) < 0.0) ns = -ns;   // smooth normal, for light only
       // At rest by the chair the chair render is used untouched (see below), so none of the matching is needed.
-      if (ina > 0.999 && distance(cameraPosition, uCa) < 0.04) {
-        vec3 c = texture2D(tA, ua).rgb;
-        if (uHasOff > 0.5 && uLamp < 0.999) c = mix(texture2D(tAoff, ua).rgb, c, uLamp);
-        c = repaint(c); vec4 low = lower(ua, ina, vW, ns, uLamp);   // where that covers all, the picture need not be worked out
+      if (vPa.w > 0.0 && distance(cameraPosition, uCa) < 0.04) {
+        vec3 c = pic(tA, um, haze);
+        if (uHasOff > 0.5 && uLamp < 0.999) c = mix(pic(tAoff, um, haze), c, uLamp);
+        c = repaint(c); vec4 low = lower(ua, vW, ns, uLamp);   // where that covers all, the picture need not be worked out
         gl_FragColor = vec4((low.a > 0.996 ? low.rgb : mix(relight(c, vW, ns), low.rgb, low.a)) * grain(vW) * plaster(vW, ns), 1.0);
         return;
       }
       float ia = ina * seen(tDa, ua, vPa.w, slack(n, uCa, vPa.w, ${(2 * Math.tan(meta.camA.fov * Math.PI / 360) / 2048).toFixed(6)}));
-      vec2 ca2 = clamp(ua, 0.001, 0.999);
-      vec3 col = texture2D(tA, ca2).rgb;
-      if (uHasOff > 0.5 && uLamp < 0.999) col = mix(texture2D(tAoff, ca2).rgb, col, uLamp);
+      vec2 ca2 = clamp(um, 0.001, 0.999);
+      vec3 col = pic(tA, ca2, haze);
+      if (uHasOff > 0.5 && uLamp < 0.999) col = mix(pic(tAoff, ca2, haze), col, uLamp);
       if (ia < 0.02 && ina > 0.02) col = fill(tA, tAoff, uHasOff > 0.5 ? uLamp : 1.0, tDa, ua, vPa.w, col);
-      col = repaint(col); vec4 low = lower(ua, ina, vW, ns, uLamp);
+      col = repaint(col); vec4 low = lower(ua, vW, ns, uLamp);
       gl_FragColor = vec4((low.a > 0.996 ? low.rgb : mix(relight(col, vW, ns), low.rgb, low.a)) * grain(vW) * plaster(vW, ns), 1.0);
     }`,
   side: THREE.DoubleSide,
 });
+soon(renderer, sample(roomMat));
+const furMat = furMaterial(roomMat.uniforms); soon(renderer, sample(furMat));
 
 // ---------------------------------------------------------------- CRT screen (canvas → texture → tube shader)
 const scr = document.createElement('canvas'); scr.width = 2048; scr.height = 1152;
 const g = scr.getContext('2d'); g.scale(2, 2);   // drawn in 1024 x 576 units
 const scrTex = new THREE.CanvasTexture(scr); scrTex.colorSpace = THREE.SRGBColorSpace; scrTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-const desk = new Image(); desk.src = '/room/screen.jpg';
+const desk = new Image(); desk.src = '/room/screen.jpg' + V;
 let power = 0, bootT = -1, still = false;   // still: the picture has settled, so the texture need not be sent again
 let saver = false; const sv = { x: 300, y: 200, vx: 110, vy: 80 };
 // The signature, as it is on the site: the j comes from a second hand, because in the first one it looks like an f.
@@ -259,24 +337,15 @@ function tidy(geo) {
 }
 let asSaved = null;
 const pickables = [];
-gltf.scene.traverse((o) => {
-  if (!o.isMesh) return;
-  if (/screen/i.test(o.name) || /screen/i.test(o.parent?.name || '')) { o.visible = false; return; }   // the old monitor's glass
-  else { o.material = roomMat; asSaved = { attributes: o.geometry.attributes, index: o.geometry.index.clone() }; o.geometry = tidy(o.geometry); }
-  pickables.push(o);
-});
-scene.add(gltf.scene);
-scene.updateMatrixWorld(true);
 // depth as seen from each projector, so a render is only used on surfaces that projector could really see
 function depthFrom(cam) {
   const rt = new THREE.WebGLRenderTarget(2048, 2048, { depthTexture: new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType) });
   rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.NearestFilter;
-  scene.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  scene.overrideMaterial = flat;
   renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null);
   scene.overrideMaterial = null;
   return rt.depthTexture;
 }
-roomMat.uniforms.tDa.value = depthFrom(projA.cam);
 const screenCenter = B(meta.screen.center), screenH = meta.screen.h;
 light.uScr.value.set(0, -9, 0.1, 0.1);
 const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(meta.screen.w, screenH), crtMat); screenMesh.position.copy(screenCenter); screenMesh.position.z += 0.0004; scene.add(screenMesh); pickables.push(screenMesh);
@@ -289,14 +358,12 @@ light.uSunDir.value.copy(B(meta.sunDir)).normalize();
 light.uWin.value.set(meta.window.x0, meta.window.x1, meta.window.z0, meta.window.z1);
 light.uWinZ.value = -meta.window.y;
 const props = createProps(renderer, scene, B(meta.lamp));
-sunDepth(renderer, scene, light.uSunDir.value, light.uWin.value, light.uWinZ.value);
-lampDepth(renderer, scene, detail ? 1024 : 512);
+const solid = [...scene.children];   // what throws a shadow, with the room itself
 createTrees(renderer, detail === 2 ? 2048 : 1024);
 if (detail) scene.add(pile(roomMat, detail === 2));
-await Promise.race([Promise.all(['900 40px "Public Sans"', '700 40px Caveat', '150px "Mrs Saint Delafield"', '150px "Mr De Haviland"'].map((f) => document.fonts.load(f, 'Tejaswi'))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
 const papers = createPapers({ scene, camera, contactShadow: props.contactShadow, play, calm: CALM, say: (words) => { document.getElementById('reading').textContent = words; document.body.classList.toggle('reading', !!words); } });
 props.targets.push(...papers.targets);
-const fur = createFur(scene, asSaved, projA.cam.position, roomMat.uniforms, PHONE ? 16000 : detail < 2 ? 40000 : 90000);
+let fur;
 const wall = createWall(scene, 8), curtain = createCurtain(scene);
 light.uGap.value = curtain.gap;
 
@@ -345,7 +412,7 @@ const upright = () => COARSE && innerHeight > innerWidth;
 function roomFov() {
   if (PHONE && upright()) return 47;
   const aspect = innerWidth / innerHeight;
-  return aspect >= 1 ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(WIDE_FOV) / 2) / aspect)) : MAX_FOV;
+  return aspect >= 1 ? Math.min(66.8, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(WIDE_FOV) / 2) / aspect))) : MAX_FOV;
 }
 function fitFov() { camera.aspect = innerWidth / innerHeight; camera.fov = roomFov(); camera.updateProjectionMatrix(); }
 fitFov(); camera.position.copy(camPos0); camera.lookAt(lookTarget);
@@ -358,66 +425,13 @@ function placeMoon() {
 }
 placeMoon();
 
-// ---------------------------------------------------------------- post: gentle bloom, vignette, grain
-// smooth edges where pixels are large; Retina does not need it and it costs a lot there
-const smooth = () => (devicePixelRatio < 1.5 && detail ? (detail === 2 ? 4 : 2) : 0);
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth * DPR, innerHeight * DPR, { type: THREE.HalfFloatType, samples: smooth(), depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) }));
-composer.setPixelRatio(DPR); composer.setSize(innerWidth, innerHeight);
-composer.addPass(new RenderPass(scene, camera));
-const air = new Air(camera); air.enabled = detail === 2; composer.addPass(air);
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.22, 0.7, 0.82);
-const sizeBloom = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => sizeBloom(w / 2, h / 2);   // a glow is soft anyway: half size looks the same and is far cheaper
-bloom.enabled = detail > 0; composer.addPass(bloom);
-composer.addPass(new OutputPass());
-const finish = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uSun: { value: new THREE.Vector4() }, tRays: { value: null } },
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  fragmentShader: `
-    uniform sampler2D tDiffuse, tRays; uniform float uTime; uniform vec2 uRes; uniform vec4 uSun; varying vec2 vUv;   // uSun: place on screen, strength, redness
-    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-    void main(){
-      vec3 c = texture2D(tDiffuse, vUv).rgb;
-      if (uSun.z > 0.004) c += texture2D(tRays, vUv).rgb;
-      vec2 q = vUv - 0.5; c *= 1.0 - 0.75 * dot(q, q);
-      c += (h(vUv * uRes + fract(uTime) * 91.0) - 0.5) * 0.016;
-      gl_FragColor = vec4(c, 1.0);
-    }`,
-});
-// Sun rays, worked out at a quarter of the size (they are soft) from the finished picture and added by the pass above.
-// From each spot, walk to the sun and add up how much of its glare is in sight on the way. The window bars, the plant
-// and the curtains get in between, which is what splits it into shafts.
-const raysTo = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
-const rays = new FullScreenQuad(new THREE.ShaderMaterial({
-  uniforms: { tDiffuse: { value: null }, uTime: finish.uniforms.uTime, uRes: finish.uniforms.uRes, uSun: finish.uniforms.uSun },
-  vertexShader: finish.material.vertexShader,
-  fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; uniform vec4 uSun; varying vec2 vUv;
-    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-    void main(){
-      vec2 to = uSun.xy - vUv, asp = vec2(uRes.x / uRes.y, 1.0); float far = length(to * asp), sum = 0.0, jit = h(vUv * uRes);
-      for (int i = 0; i < 32; i++){
-        vec2 u = vUv + to * (float(i) + jit) / 32.0; if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) continue;
-        sum += smoothstep(0.84, 1.0, dot(texture2D(tDiffuse, u).rgb, vec3(0.33))) * (1.0 - smoothstep(0.02, 0.30, length((uSun.xy - u) * asp)));
-      }
-      gl_FragColor = vec4(mix(vec3(1.0, 0.92, 0.76), vec3(1.0, 0.70, 0.40), uSun.w) * sum / 32.0 * uSun.z * 1.15 * exp(-far * 1.7), 1.0);
-    }`,
-}));
-finish.uniforms.tRays.value = raysTo.texture;
-const drawFinish = finish.render.bind(finish);
-finish.render = (gl, to, from, ...rest) => {
-  if (finish.uniforms.uSun.value.z > 0.004) {
-    const w = Math.ceil(from.width / 4), h = Math.ceil(from.height / 4); if (raysTo.width !== w || raysTo.height !== h) raysTo.setSize(w, h);
-    rays.material.uniforms.tDiffuse.value = from.texture; gl.setRenderTarget(raysTo); rays.render(gl);
-  }
-  drawFinish(gl, to, from, ...rest);
-};
-composer.addPass(finish);
-
 // ---------------------------------------------------------------- the desk top as a mirror
 // The chair stays put and only the head turns, so what the desk reflects at a spot does not change as one looks round.
 // One wide picture of it is enough, taken again only when the light or the screen changes.
 const mirror = new Reflector(new THREE.PlaneGeometry(1.65, 0.7), { textureWidth: 1536, textureHeight: 640, multisample: 0, clipBias: 0 });
 mirror.rotation.x = -Math.PI / 2; mirror.position.set(0.15, 0.7606, -0.4); mirror.updateMatrixWorld();
+// the same kind of target as the room is drawn to, so the graphics chip can use the same programs for both
+Object.assign(mirror.getRenderTarget(), { samples: smooth(), depthTexture: new THREE.DepthTexture(1536, 640, THREE.UnsignedIntType) });
 Object.assign(mirror.getRenderTarget().texture, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
 const mirrorCam = new THREE.PerspectiveCamera(24, 2.4, 0.05, 20);
 let mirrored = '', mirrorAt = -9;
@@ -494,7 +508,6 @@ hint.textContent = HINT;
 const radio = createRadio(scene, { position: B([-1.2 + Math.sin(0.12) * 0.0572, 0.62 - Math.cos(0.12) * 0.0572, 0.9525 + 0.075]), turn: 0.12, play, toast: (m) => toast(m), onChange: () => kick() });
 const boombox = createBoombox(); scene.add(boombox.group);
 pickables.push(radio.screen, boombox.body);
-props.targets.push({ k: 'robot', box: new THREE.Box3().setFromObject(boombox.bot).expandByScalar(0.004), o: boombox.bot });
 function takePhoto() {
   play('shutter'); props.kit.fire(CALM ? 0.25 : 1); kick();
   const f = document.createElement('div'); f.className = 'flash'; f.setAttribute('aria-hidden', 'true');
@@ -529,7 +542,6 @@ const ACT = {
   phone: say('Pixel 8', 'On silent. Always.'),
   bear: say('Bear', 'Head of quality. Has never rejected a design.'),
   globe: { tip: 'Spin the globe', run: () => { play('tap'); props.globe.spin(); toast('Works from anywhere with wifi.'); } },
-  robot: say('Robot', 'Beep. Build passed.', 'pen'),
   alarm: { tip: 'What time is it?', run: () => { play('tap'); toast(`It is ${time.text()}.`); } },
   mug: say('Mug', 'Empty. Must be launch week.'),
   plant: say('Tulips', 'Still alive. Mostly sunlight.', 'paper'),
@@ -547,7 +559,7 @@ for (let i = 0; i < 4; i++) ACT['car' + i] = say('Toy car', 'Vroom.', 'clunk');
 const hotBoxes = [];
 function addHot(k, box) { const s = box.getSize(new THREE.Vector3()); hotBoxes.push({ k, box, vol: s.x * s.y * s.z }); }
 const boxOf = (b) => new THREE.Box3(new THREE.Vector3(b[0][0], b[0][2], -b[1][1]), new THREE.Vector3(b[1][0], b[1][2], -b[0][1]));
-for (const [k, b] of Object.entries(meta.hot)) if (ACT[k] && k !== 'robot' && k !== 'plant') addHot(k, boxOf(b).expandByScalar(0.012));
+for (const [k, b] of Object.entries(meta.hot)) if (ACT[k] && k !== 'plant') addHot(k, boxOf(b).expandByScalar(0.012));
 for (const b of meta.bulbs) addHot('fairy', new THREE.Box3().setFromCenterAndSize(B(b), new THREE.Vector3(0.05, 0.05, 0.06)));
 props.targets.push({ k: 'fairy', box: new THREE.Box3().setFromObject(fairy.plate).expandByScalar(0.006), o: fairy.plate });
 addHot('window', boxOf([[0.8, 0.68, 1.0], [1.7, 0.95, 2.2]]));   // frame and glass
@@ -902,9 +914,8 @@ document.addEventListener('visibilitychange', () => { document.title = document.
 // ---------------------------------------------------------------- loop (stops while the live site is on the glass)
 const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 const t0 = performance.now();
-let finer = null, last = t0, running = false, firstFrame = true, halfTick = false;
+let finer = null, last = t0, running = true /* until everything is ready, below */, firstFrame = true, halfTick = false;
 const look = new THREE.Vector3(), par = new THREE.Vector3();
-setTimeout(() => { if (bootT < 0) { bootT = 0; power = 0.001; } }, SHOT ? 0 : 900);
 setTimeout(() => { if (!zoom && !zoomed) hint.classList.add('on'); }, 2400);
 if (COARSE) setTimeout(() => hint.classList.remove('on'), 9000);
 let pickedAt = 0, pace = [], paceFrom = 0, shownAt = Infinity, ticked = 0;
@@ -977,12 +988,37 @@ function frame(now) {
   const live = zoomed && !zoom && crt.classList.contains('on');
   reflect(t);
   composer.render();
-  if (firstFrame) { firstFrame = false; shownAt = now; finer = extras(); poster.classList.add('gone'); document.getElementById('loadbar').classList.add('gone');  }
+  if (firstFrame) {
+    // The computer is still off in the loading picture (npm run stills) and starts up once the room itself is there.
+    if (!params.has('off')) setTimeout(() => { if (bootT < 0) { bootT = 0; power = 0.001; } }, SHOT ? 0 : 900);
+    firstFrame = false; shownAt = now; finer = extras(); poster.classList.add('gone'); document.getElementById('loadbar').classList.add('gone');  }
   if (live && now - revealAt > 700) { running = false; return; }
   requestAnimationFrame(frame);
 }
 if (import.meta.env.DEV) window.__r = { air, get step() { return step; }, composer, renderer, scene, camera, bloom, finish, light, THREE };   // for the test scripts
-kick();
-writeNotes();
+fonts.then(writeNotes);
+// The room's own shapes and pictures, the only things that had to be fetched.
+function unpack([gltf, texA, texLower]) {
+  Object.assign(roomMat.uniforms.tA, { value: texA }); roomMat.uniforms.tAoff.value = texA; roomMat.uniforms.tLower.value = texLower;
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    if (/screen/i.test(o.name) || /screen/i.test(o.parent?.name || '')) { o.visible = false; return; }   // the old monitor's glass
+    else { o.material = roomMat; asSaved = { attributes: o.geometry.attributes, index: o.geometry.index.clone() }; o.geometry = tidy(o.geometry); }
+    pickables.push(o);
+  });
+  scene.add(gltf.scene);
+  scene.updateMatrixWorld(true);
+  fur = createFur(scene, asSaved, projA.cam.position, furMat, PHONE ? 16000 : detail < 2 ? 40000 : 90000);
+  atLast(() => {
+    const only = (things, draw) => { const rest = scene.children.filter((o) => o.visible && !o.isLight && !things.includes(o)); for (const o of rest) o.visible = false; draw(); for (const o of rest) o.visible = true; };
+    only([gltf.scene], () => { roomMat.uniforms.tDa.value = depthFrom(projA.cam); });
+    only([gltf.scene, ...solid], () => { sunDepth(renderer, scene, light.uSunDir.value, light.uWin.value, light.uWinZ.value); lampDepth(renderer, scene, detail ? 1024 : 512); });
+  });
+}
+soon(renderer, scene, { alone: true });   // it has lights of its own
+unpack(await files);
+soon(renderer, scene, { alone: true });
+await allReady(renderer);
+running = false; kick();
 new Promise((ok) => { const see = () => (finer ? ok(finer) : setTimeout(see, 50)); see(); }).then(() => Promise.all([wall.ready, papers.ready])).then(() => { window.__ready = true; });   // for the script that takes the loading picture
 showEggs();

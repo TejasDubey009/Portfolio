@@ -12,66 +12,48 @@ const mesh = (geo, mat, x = 0, y = 0, z = 0) => {
 }
 const lin = (r, g, b) => new THREE.Color(r, g, b) // linear, the way the render's materials were written down
 
+const NONE = lin(0, 0, 0)
+
 // `color` is what the thing looks like in the evening picture, in the light of its own corner. A little shape is added to
 // it (softer from above, a touch from the front), then the room's own light takes over for every other time of day.
-function rendered({ color, albedo = null, map = null, height = null, raise = 0, weave = null, bump = 0, sheen = 0, soot = false }) {
+export function rendered({ color = NONE, albedo = null, map = null, height = null, raise = 0, weave = null, bump = 0, sheen = 0, soot = false }) {
   return new THREE.ShaderMaterial({
-    defines: { ...(map && { MAP: 1 }), ...(height && { HEIGHT: 1 }), ...(weave && { WEAVE: 1 }), ...(soot && { SOOT: 1 }), ...(albedo && { ALBEDO: 1 }) },
-    uniforms: { ...light, uColor: { value: color }, uAlbedo: { value: albedo }, tMap: { value: map }, tHeight: { value: height }, uRaise: { value: raise }, tWeave: { value: weave }, uBump: { value: bump }, uSheen: { value: sheen } },
+    // which of these it has is asked while drawing: a program of its own for each mixture would be nine to get ready
+    uniforms: { ...light, uHas: { value: new THREE.Vector4(+!!map, +!!height, +!!weave, +soot) }, uLit: { value: +!!albedo }, uColor: { value: color }, uAlbedo: { value: albedo ?? NONE }, tMap: { value: map }, tHeight: { value: height }, uRaise: { value: raise }, tWeave: { value: weave }, uBump: { value: bump }, uSheen: { value: sheen } },
     vertexShader: `
-      #ifdef SOOT
-      attribute vec3 color;
-      #endif
+      attribute vec3 color; uniform vec4 uHas;
       uniform sampler2D tHeight; uniform float uRaise; varying vec2 vUv; varying vec3 vN, vP; varying float vSoot;
       void main(){
-        vUv = uv; vSoot = 1.0; vec3 p = position;
-        #ifdef SOOT
-        vSoot = color.r;
-        #endif
-        #ifdef HEIGHT
-        p += normal * texture2D(tHeight, uv).r * uRaise;
-        #endif
+        vUv = uv; vSoot = uHas.w > 0.5 ? color.r : 1.0; vec3 p = position;
+        if (uHas.y > 0.5) p += normal * textureLod(tHeight, uv, 0.0).r * uRaise;
         vec4 w = modelMatrix * vec4(p, 1.0); vP = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: `
-      uniform vec3 uColor, uAlbedo; uniform sampler2D tMap, tHeight, tWeave; uniform float uBump, uSheen; varying vec2 vUv; varying vec3 vN, vP; varying float vSoot;
+      uniform vec4 uHas; uniform vec3 uColor, uAlbedo; uniform sampler2D tMap, tHeight, tWeave; uniform float uBump, uSheen, uLit; varying vec2 vUv; varying vec3 vN, vP; varying float vSoot;
       ${RELIGHT}
       vec3 dent(vec3 n, float h){ // lean the surface the way the height picture says
         vec3 dx = dFdx(vP), dy = dFdy(vP), a = cross(dy, n), b = cross(n, dx); float k = dot(dx, a);
         return normalize(abs(k) * n - sign(k) * (dFdx(h) * a + dFdy(h) * b) * uBump);
       }
       void main(){
-        vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), c = uColor, flatN = n;
-        #ifdef MAP
-        c *= texture2D(tMap, vUv).rgb;
-        #endif
-        #ifdef HEIGHT
-        n = dent(n, texture2D(tHeight, vUv).r);
-        #endif
-        #ifdef WEAVE
-        float t = texture2D(tWeave, vUv * 26.0).r; n = dent(n, t * 0.4); c *= 0.80 + 0.32 * t;
-        #endif
+        vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), c = uColor, flatN = n, own = vec3(1.0);
+        float up = texture2D(tHeight, vUv).r, t = texture2D(tWeave, vUv * 26.0).r; vec3 pic = texture2D(tMap, vUv).rgb;
+        if (uHas.x > 0.5) own = pic;
+        if (uHas.y > 0.5) n = dent(n, up);
+        c *= own; if (uHas.z > 0.5) { n = dent(n, t * 0.4); c *= 0.80 + 0.32 * t; own *= 0.80 + 0.32 * t; }
         vec3 v = normalize(cameraPosition - vP);
-        float shape = 0.58 + 0.36 * n.y + 0.50 * max(dot(n, normalize(vec3(0.35, 0.45, 0.82))), 0.0);
-        c = c * shape * vSoot + uSheen * vSoot * vec3(1.0, 0.52, 0.18) * pow(max(dot(n, normalize(v + vec3(0.2, 0.8, 0.4))), 0.0), 22.0);
+        float shape = 0.58 + 0.36 * n.y + 0.50 * max(dot(n, normalize(vec3(0.35, 0.45, 0.82))), 0.0), shine = pow(max(dot(n, normalize(v + vec3(0.2, 0.8, 0.4))), 0.0), 22.0);
+        c = c * shape * vSoot + uSheen * vSoot * vec3(1.0, 0.52, 0.18) * shine;
         vec3 col = relight(c, vP, normalize(mix(flatN, n, 0.6)));
-        #ifdef ALBEDO // by day it is lit from its real colour, the way the floor round it is
-        vec3 by = uAlbedo;
-        #ifdef MAP
-        by *= texture2D(tMap, vUv).rgb;
-        #endif
-        #ifdef WEAVE
-        by *= 0.80 + 0.32 * t;
-        #endif
-        by *= (0.44 + 0.22 * n.y + 0.42 * max(dot(n, normalize(vec3(0.35, 0.45, 0.82))), 0.0)) * vSoot * vec3(1.0, 0.90, 0.77) * (0.86 + 0.16 * uNoon);
-        col = mix(col, (1.0 - exp(-by * 1.5)) * 0.95 + uSheen * 1.5 * pow(max(dot(n, normalize(v + vec3(0.2, 0.8, 0.4))), 0.0), 22.0), min(1.0, uDay * 1.2));
-        #endif
+        if (uLit > 0.5) { // by day it is lit from its real colour, the way the floor round it is
+          vec3 by = uAlbedo * own * (0.44 + 0.22 * n.y + 0.42 * max(dot(n, normalize(vec3(0.35, 0.45, 0.82))), 0.0)) * vSoot * vec3(1.0, 0.90, 0.77) * (0.86 + 0.16 * uNoon);
+          col = mix(col, (1.0 - exp(-by * 1.5)) * 0.95 + uSheen * 1.5 * shine, min(1.0, uDay * 1.2));
+        }
         gl_FragColor = vec4(col, 1.0);
       }`,
     side: THREE.DoubleSide,
   })
 }
-
 // Small repeating surfaces, drawn rather than loaded.
 function surface(size, repeat, paint) {
   const c = document.createElement('canvas')
@@ -91,7 +73,7 @@ function surface(size, repeat, paint) {
 }
 
 export function createGlobe(contactShadow) {
-  const load = new THREE.TextureLoader(), map = load.load('/room/globe.webp'), height = load.load('/room/globe-height.webp')
+  const load = new THREE.TextureLoader(), map = load.load(`/room/globe.webp?v=${import.meta.env.VITE_ROOM_V}`), height = load.load(`/room/globe-height.webp?v=${import.meta.env.VITE_ROOM_V}`)
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 8
   const grain = surface(128, [3, 1], (x, y) => 0.72 + 0.2 * Math.sin(y * 0.55 + Math.sin(x * 0.05) * 1.6) * Math.sin(y * 0.19) + Math.random() * 0.08)
@@ -402,8 +384,7 @@ export function createCameraKit() {
   }
 }
 
-// The radio on the shelf: the same shape, place and dull colours as in the picture. Its display is drawn by radio.js. The
-// toy robot stood half inside its right speaker; now it stands on top of it.
+// The radio on the shelf: the same shape, place and dull colours as in the picture. Its display is drawn by radio.js.
 export function createBoombox() {
   const group = new THREE.Group(), W = 0.352, H = 0.176, D = 0.096, F = D / 2
   group.position.set(-1.2, 0.953, -0.62)
@@ -460,26 +441,8 @@ export function createBoombox() {
   for (let i = 0; i < 4; i++) { const o = add(new THREE.CylinderGeometry(0.0036 - i * 0.0004, 0.0036 - i * 0.0004, run.length() / 4 + 0.001, 16), aerial); o.position.copy(from).addScaledVector(run, (i + 0.5) / 4); o.quaternion.copy(up) }
   add(new THREE.SphereGeometry(0.0046, 20, 14), aerial).position.copy(to)
   add(new THREE.SphereGeometry(0.0085, 24, 16), rubber).position.copy(from)
-
-  // ---- the robot
-  const bot = new THREE.Group()
-  bot.position.set(0.121, H + 0.0054, 0.024)
-  bot.rotation.y = 0.1
-  group.add(bot)
-  const blue = rendered({ color: lin(0.0068, 0.0118, 0.0128), sheen: 0.012 }), navy = rendered({ color: lin(0.0020, 0.0030, 0.0032) }), yellow = rendered({ color: lin(0.0330, 0.0112, 0.0009), sheen: 0.01 }), red = rendered({ color: lin(0.0300, 0.0018, 0.0004), sheen: 0.01 }), eye = rendered({ color: lin(0.150, 0.068, 0.019), sheen: 0.05 })
-  for (const s of [-1, 1]) {
-    add(block(0.0135, 0.026, 0.0165, 0.0026), navy, s * 0.0092, 0.0130, 0, bot)
-    add(block(0.0088, 0.031, 0.0125, 0.0026), red, s * 0.0262, 0.0415, 0, bot)
-    add(new THREE.SphereGeometry(0.0034, 24, 16), eye, s * 0.0076, 0.0775, 0.0128, bot)
-  }
-  add(block(0.0405, 0.034, 0.0245, 0.0034), yellow, 0, 0.0428, 0, bot)
-  add(block(0.0180, 0.0105, 0.002, 0.0008), navy, 0, 0.0450, 0.0124, bot)
-  add(block(0.0360, 0.0265, 0.0245, 0.0036), blue, 0, 0.0755, 0, bot)
-  add(block(0.0270, 0.0125, 0.002, 0.0009), navy, 0, 0.0775, 0.0120, bot)
-  add(new THREE.CylinderGeometry(0.0011, 0.0011, 0.0110, 12), cap, 0, 0.0935, 0, bot)
-  add(new THREE.SphereGeometry(0.0034, 24, 16), red, 0, 0.1005, 0, bot)
   group.updateMatrixWorld(true)
-  return { group, body, bot }
+  return { group, body }
 }
 
 // What is in the cardboard box under the desk: rolled maps, a telescope, a ball and a rocket.

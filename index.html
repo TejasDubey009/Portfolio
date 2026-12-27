@@ -10,10 +10,14 @@
         const d = new Date(), h = d.getHours() + d.getMinutes() / 60
         const now = h >= 6.5 && h < 11.5 ? 'day' : h >= 6.5 && h < 17.5 ? 'afternoon' : h >= 5.4 && h < 19.2 ? 'evening' : 'night'
         const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 620 && innerHeight > innerWidth
-        window.still = `/room/${phone ? 'small/' : ''}still-${['day', 'afternoon', 'evening', 'night'].includes(t) ? t : now}.webp`
+        window.still = `/room/${phone ? 'small/' : ''}still-${['day', 'afternoon', 'evening', 'night'].includes(t) ? t : now}.webp?v=%VITE_ROOM_V%`
         const first = new Image()
         first.fetchPriority = 'high'
         first.src = window.still
+        // The room's own files are fetched beside the program rather than after it.
+        const small = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 620 ? 'small/' : ''
+        for (const [as, name] of [['fetch', 'room.json'], ['fetch', 'room.glb'], ['fetch', small + 'projA.webp'], ['fetch', 'small/lower.webp']])
+          document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as, crossOrigin: 'anonymous', href: `/room/${name}?v=%VITE_ROOM_V%` }))
       })()
     </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -33,7 +37,10 @@
       property="og:description"
       content="Brand Builder & Rapid 0-to-1 MVP Architect for High-Growth Startups. Delivering production-ready AI products in 21 days."
     />
-    <meta property="og:image" content="https://www.tejaswidubey.live/profile.png" />
+    <meta property="og:image" content="https://www.tejaswidubey.live/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A desk with a computer showing Tejaswi Dubey’s portfolio, a lamp, a teddy bear and posters on the wall" />
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
@@ -42,17 +49,17 @@
       name="twitter:description"
       content="Brand Builder & Rapid 0-to-1 MVP Architect for High-Growth Startups. Delivering production-ready AI products in 21 days."
     />
-    <meta name="twitter:image" content="https://www.tejaswidubey.live/profile.png" />
+    <meta name="twitter:image" content="https://www.tejaswidubey.live/share.jpg" />
 
-    <!-- Public Sans + PT Serif italic: the exact pairing the source site uses -->
+    <!-- Fetched on the side (print, then all): a stylesheet in the way would hold back the picture and the program. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Mrs+Saint+Delafield&family=PT+Serif:ital,wght@1,400;1,700&family=Public+Sans:wght@400;500;600;700;800;900&display=swap"
-      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&family=Mrs+Saint+Delafield&family=Public+Sans:wght@400;500;600;700;800;900&display=swap"
+      rel="stylesheet" media="print" onload="this.media='all'" data-fonts
     />
     <!-- Only the j glyph, for the hero signature. -->
-    <link href="https://fonts.googleapis.com/css2?family=Mr+De+Haviland&text=j&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Mr+De+Haviland&text=j&display=swap" rel="stylesheet" media="print" onload="this.media='all'" data-fonts />
     <!-- In the page itself, so the loading picture is right before any stylesheet has arrived. -->
     <style>
       html, body { margin: 0; background: #1a100a; }

@@ -2,6 +2,7 @@
 // They are lit by a few ordinary lights that follow the room's day / evening state.
 import * as THREE from 'three'
 import { light } from './light'
+import { soon } from './prepare'
 import { createClock } from './clock'
 import { createStudio, createKeys, createMouse, createCameraBody, createCube, createPage, createHeadphones, createPhone, createPencil, createBow } from './desk'
 import { createGlobe, createBackpack, createCameraKit, createToys, createChair, createLift, createFlowers } from './models'
@@ -46,11 +47,13 @@ function surroundings() {
   return s
 }
 
+const ENV = [256, 128, 64, 32, 16, 8, 4, 2, 1].map((n) => ({ width: n, height: n }))
 export function createProps(renderer, scene, lampAt) {
-  const pmrem = new THREE.PMREMGenerator(renderer)
-  const envMap = pmrem.fromScene(surroundings(), 0.015).texture
-  pmrem.dispose()
-  const mats = []
+  // Smaller copies of the picture stand in for what a duller surface reflects. three's own way of working that out
+  // (PMREMGenerator) looks the same on things this small and holds up the first visit.
+  const around = surroundings(), cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), mats = []
+  const envMap = Object.assign(cube.texture, { isPMREMTexture: true, mipmaps: ENV })
+  soon(renderer, around, { alone: true, then() { envMap.mipmaps = []; new THREE.CubeCamera(0.1, 100, cube).update(renderer, around); envMap.mipmaps = ENV } })
   const std = (o) => {
     const m = new THREE.MeshStandardMaterial({ envMap, ...o })
     m.userData.base = m.color.clone()

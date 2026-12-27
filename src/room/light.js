@@ -2,6 +2,7 @@
 // the picture's shadows are opened up and its orange cast removed, then real sun is added wherever a ray
 // traced back towards the sun leaves through the window without hitting anything.
 import * as THREE from 'three'
+import { sample, soon } from './prepare'
 
 export const light = {
   uDay: { value: 0 }, // daylight in the room
@@ -83,6 +84,7 @@ export const RELIGHT = /* glsl */ `
   float fbm(vec2 p){ float a = 0.5, v = 0.0; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3; a *= 0.5; } return v; }
   // pick by the time of day: x day, y dusk, z night
   vec3 at(vec3 k, vec3 day, vec3 dusk, vec3 night){ return day * k.x + dusk * k.y + night * k.z; }
+  #ifdef VIEW   // for the room itself, which holds the pane. In every other material this was most of the time it took to get ready
   // The view through the window, on a plane far outside: sky, clouds, sun, moon and stars, then two ridges of hills.
   vec3 outdoors(vec3 p){
     vec3 k = vec3(uSky, (1.0 - uSky) * (1.0 - uNight), (1.0 - uSky) * uNight);
@@ -135,6 +137,7 @@ export const RELIGHT = /* glsl */ `
     }
     return c;
   }
+  #endif
   // The string lights are part of the picture. Their glow on the wall was measured from it, so it can be taken out
   // again and put back bulb by bulb in whatever colour and brightness each one has now.
   vec3 fairy(vec3 c, vec3 p){
@@ -179,7 +182,11 @@ export const RELIGHT = /* glsl */ `
     vec2 sun = sunlit(p, n);
     sun.y *= 1.0 - uNight; float shade = max(uShade, uNight);
     // the sunset is part of the picture, so closed curtains and nightfall have to take it back out again
+    #ifdef VIEW
     bool pane = abs(p.z - uWinZ + 0.05) < 0.002 && abs(n.z) > 0.9;
+    #else
+    const bool pane = false;
+    #endif
     bool bulb = p.z > -0.80 && p.z < -0.762 && p.y > 1.13 && p.y < 1.4 && p.x < 0.6 && min(c.r, min(c.g, c.b)) > 0.45;   // it makes its own light
     if (!pane && !bulb) c *= mix(vec3(1.0), vec3(0.42, 0.30, 0.20), smoothstep(0.0, 0.45, sun.x - sun.y)) * (1.0 - 0.82 * shade * smoothstep(0.35, 1.5, spill));
     float l = dot(c, LUMA);
@@ -193,6 +200,7 @@ export const RELIGHT = /* glsl */ `
     vec3 day = alb * (vec3(0.86, 0.88, 0.90) * (1.0 + 0.22 * uNoon) + mix(vec3(1.0, 0.92, 0.76) * 1.25, vec3(1.0, 0.97, 0.92) * 1.75, uNoon) * spill);
     day = (1.0 - exp(-day * 1.35)) * 0.92; // roll the highlights off, or the bright half of the desk goes flat white
     day += alb * mix(vec3(1.0, 0.84, 0.56), vec3(1.0, 0.62, 0.30), uSunAt.w) * mix(0.95, 1.35, uNoon) * sun.y;
+    #ifdef VIEW
     if (outside) {
       vec3 far = cameraPosition + (p - cameraPosition) * ((uWinZ - 1.6 - cameraPosition.z) / (p.z - cameraPosition.z));
       vec3 c = outdoors(far), near = cameraPosition + (p - cameraPosition) * ((uWinZ - ${TREE_AT.toFixed(2)} - cameraPosition.z) / (p.z - cameraPosition.z));
@@ -201,7 +209,9 @@ export const RELIGHT = /* glsl */ `
       vec3 leaf = at(k, mix(vec3(0.035, 0.075, 0.018), vec3(0.34, 0.46, 0.11), sunny) * (1.0 + 0.35 * uNoon), mix(vec3(0.016, 0.012, 0.013), vec3(0.20, 0.085, 0.030), sunny * sunny), mix(vec3(0.0012, 0.0020, 0.0036), vec3(0.0060, 0.0090, 0.0150), sunny));
       vec3 bark = at(k, mix(vec3(0.045, 0.034, 0.026), vec3(0.30, 0.23, 0.17), q.r), mix(vec3(0.012, 0.008, 0.009), vec3(0.13, 0.060, 0.030), q.r), mix(vec3(0.0012, 0.0016, 0.0028), vec3(0.0050, 0.0070, 0.0120), q.r));
       return mix(c, mix(bark, leaf, q.g), t.a);
-    } else eve += alb * vec3(0.10, 0.17, 0.34) * 0.30 * spill * uNight * (1.0 - uShade);   // moonlight
+    }
+    #endif
+    eve += alb * vec3(0.10, 0.17, 0.34) * 0.30 * spill * uNight * (1.0 - uShade);   // moonlight
     vec3 col = mix(eve, day, uDay);
     if (!outside) col += flashOn(alb, p, n);
     return col;
@@ -230,6 +240,15 @@ export const LAMPLIGHT = /* glsl */ `
     return lit > 0.001 ? lit * lampSoft(p, n) : lit;
   }`
 
+// Only how far off things are matters here. The clipped one is for the sun.
+export const flat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), clipped = flat.clone()
+export function prepareDepths(renderer) {
+  for (const many of [false, true]) soon(renderer, sample(flat, many))
+  renderer.clippingPlanes = [new THREE.Plane()]
+  for (const many of [false, true]) soon(renderer, sample(clipped, many))
+  renderer.clippingPlanes = []
+}
+
 // What the desk lamp sees from inside its shade.
 export function lampDepth(renderer, scene, size) {
   const cam = new THREE.PerspectiveCamera(140, 1, LAMP_NEAR, LAMP_FAR), rt = new THREE.WebGLRenderTarget(size, size, { depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) })
@@ -237,7 +256,7 @@ export function lampDepth(renderer, scene, size) {
   cam.up.set(0, 0, -1)
   cam.lookAt(cam.position.clone().add(new THREE.Vector3(0.34, -0.84, 0.42)))
   cam.updateMatrixWorld(true)
-  scene.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })
+  scene.overrideMaterial = flat
   renderer.setRenderTarget(rt)
   renderer.render(scene, cam)
   renderer.setRenderTarget(null)
@@ -255,7 +274,7 @@ export function sunDepth(renderer, scene, dir, win, winZ) {
   cam.updateMatrixWorld(true)
   const rt = new THREE.WebGLRenderTarget(2048, 2048, { depthTexture: new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType) })
   renderer.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 0, 1), -(winZ - 0.045))]
-  scene.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })
+  scene.overrideMaterial = clipped
   renderer.setRenderTarget(rt)
   renderer.render(scene, cam)
   renderer.setRenderTarget(null)

@@ -1,8 +1,16 @@
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const page = (path) => fileURLToPath(new URL(path, import.meta.url));
+
+// A fingerprint of everything in public/room, put behind each of its addresses. vercel.json lets browsers keep those files
+// for good, so a second visit fetches none of them; when one changes, so does the address.
+const room = page('./public/room/'), print = createHash('sha1');
+for (const f of readdirSync(room, { recursive: true }).sort()) if (statSync(room + f).isFile()) print.update(f).update(readFileSync(room + f));
+process.env.VITE_ROOM_V = print.digest('hex').slice(0, 8);
 
 // The room (hero), the portfolio shown on its computer (/screen/), and five standalone sample sites. Each site is its own HTML
 // entry so it gets a real URL (/work/<slug>/) and fully isolated styles.

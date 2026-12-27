@@ -9,7 +9,30 @@ const RUNS = [[116529, 117248], [119405, 120124], [117248, 117967], [120124, 120
 const COAT = [0.50, 0.285, 0.135], PALE = [0.66, 0.44, 0.245] // the muzzle and the belly are lighter
 const BOW = new THREE.Box3(new THREE.Vector3(0.706, 0.885, -0.364), new THREE.Vector3(0.774, 0.903, -0.348)) // no hair grows through it
 
-export function createFur(scene, geo, camAt, picture, count) {
+// picture: the room's own uniforms
+export const furMaterial = (picture) => new THREE.ShaderMaterial({
+  uniforms: { ...light, tLower: picture.tLower, uVPa: picture.uVPa, uPx: { value: 1 } },
+  vertexShader: `
+    attribute vec3 root, grow, dye; attribute vec2 look; uniform mat4 uVPa; uniform float uPx; varying vec4 vRoot; varying vec3 vW, vN, vDye; varying float vTone;
+    void main(){
+      vDye = dye; vN = grow; float up = position.y; vec3 w = root + grow * up; w.y -= up * up * length(grow) * (0.25 + 0.3 * look.x);   // the tip droops
+      vec4 v = viewMatrix * vec4(w, 1.0), g = viewMatrix * vec4(grow, 0.0);
+      vec2 side = normalize(vec2(-g.y, g.x) + 1e-5);
+      v.xy += side * position.x * max(0.00034, uPx * -v.z) * (1.0 - 0.55 * up);    // never thinner than a pixel, or it would shimmer
+      vRoot = uVPa * vec4(root, 1.0); vW = root; vTone = mix(0.62, 1.22, up) * mix(0.82, 1.18, look.y);
+      gl_Position = projectionMatrix * v;
+    }`,
+  fragmentShader: `
+    varying vec4 vRoot; varying vec3 vW, vN, vDye; varying float vTone;
+    ${RELIGHT}
+    ${LAMPLIGHT}
+    ${LOWLIGHT}
+    void main(){ gl_FragColor = vec4(lowLight(vDye * vTone, vRoot.xy / vRoot.w * 0.5 + 0.5, vW, normalize(vN), uLampOn), 1.0);
+    }`,
+  side: THREE.DoubleSide,
+})
+
+export function createFur(scene, geo, camAt, mat, count) {
   const p = geo.attributes.position, ix = geo.index.array, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Vector3(), to = new THREE.Vector3()
   // every part is a smooth ball, so its middle gives the direction the hair grows in
   const parts = RUNS.map(([from, end]) => {
@@ -67,27 +90,6 @@ export function createFur(scene, geo, camAt, picture, count) {
   hair.setAttribute('grow', new THREE.InstancedBufferAttribute(grow, 3))
   hair.setAttribute('look', new THREE.InstancedBufferAttribute(look, 2))
   hair.setAttribute('dye', new THREE.InstancedBufferAttribute(dye, 3))
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { ...light, tLower: picture.tLower, uVPa: picture.uVPa, uPx: { value: 1 } },
-    vertexShader: `
-      attribute vec3 root, grow, dye; attribute vec2 look; uniform mat4 uVPa; uniform float uPx; varying vec4 vRoot; varying vec3 vW, vN, vDye; varying float vTone;
-      void main(){
-        vDye = dye; vN = grow; float up = position.y; vec3 w = root + grow * up; w.y -= up * up * length(grow) * (0.25 + 0.3 * look.x);   // the tip droops
-        vec4 v = viewMatrix * vec4(w, 1.0), g = viewMatrix * vec4(grow, 0.0);
-        vec2 side = normalize(vec2(-g.y, g.x) + 1e-5);
-        v.xy += side * position.x * max(0.00034, uPx * -v.z) * (1.0 - 0.55 * up);    // never thinner than a pixel, or it would shimmer
-        vRoot = uVPa * vec4(root, 1.0); vW = root; vTone = mix(0.62, 1.22, up) * mix(0.82, 1.18, look.y);
-        gl_Position = projectionMatrix * v;
-      }`,
-    fragmentShader: `
-      varying vec4 vRoot; varying vec3 vW, vN, vDye; varying float vTone;
-      ${RELIGHT}
-      ${LAMPLIGHT}
-      ${LOWLIGHT}
-      void main(){ gl_FragColor = vec4(lowLight(vDye * vTone, vRoot.xy / vRoot.w * 0.5 + 0.5, vW, normalize(vN), uLampOn), 1.0);
-      }`,
-    side: THREE.DoubleSide,
-  })
   const coat = new THREE.Mesh(hair, mat)
   coat.frustumCulled = false
   scene.add(coat)

@@ -4,6 +4,7 @@
 // each frame it costs one look-up, and the same picture casts the dappled shade.
 import * as THREE from 'three'
 import { light, TREES_X as X, TREES_Y as Y } from './light'
+import { soon } from './prepare'
 
 function leafMask() {
   const c = document.createElement('canvas'), g = c.getContext('2d')
@@ -80,14 +81,16 @@ export function createTrees(renderer, size) {
   scene.add(stems, cards)
   const cam = new THREE.OrthographicCamera(X[0], X[1], Y[1], Y[0], 0.1, 6), to = new THREE.WebGLRenderTarget(size, Math.round(size * 0.77), { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
   cam.position.z = 3
-  const clear = renderer.getClearColor(new THREE.Color()).clone(), alpha = renderer.getClearAlpha()
-  renderer.setClearColor(0, 0)
-  renderer.setRenderTarget(to)
-  renderer.clear()
-  renderer.render(scene, cam)
-  renderer.setRenderTarget(null)
-  renderer.setClearColor(clear, alpha)
-  for (const m of [stems, cards]) { m.geometry.dispose(); m.material.dispose(); m.dispose() }
-  mask.dispose()
+  soon(renderer, scene, { alone: true, then() {
+    const clear = renderer.getClearColor(new THREE.Color()).clone(), alpha = renderer.getClearAlpha()
+    renderer.setClearColor(0, 0)
+    renderer.setRenderTarget(to)
+    renderer.clear()
+    renderer.render(scene, cam)
+    renderer.setRenderTarget(null)
+    renderer.setClearColor(clear, alpha)
+    for (const m of [stems, cards]) { m.geometry.dispose(); m.material.dispose(); m.dispose() }
+    mask.dispose()
+  } })
   light.tTree.value = to.texture
 }

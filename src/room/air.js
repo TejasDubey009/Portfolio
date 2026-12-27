@@ -25,11 +25,12 @@ export class Air extends Pass {
         ${RELIGHT}
         ${LAMPLIGHT}
         uniform vec2 uTan, uOff; uniform vec3 uEye; uniform float uBeam;
-        vec3 seat(vec2 uv){ float z = deep(uv); return vec3((uv * 2.0 - 1.0 + uOff) * uTan * z, -z); }
+        // the middle of the pixel the depth is read from: half a pixel off is enough to draw stripes on a wall seen from the side
+        vec3 seat(vec2 uv){ vec2 size = vec2(textureSize(tDepth, 0)); uv = (floor(uv * size) + 0.5) / size; float z = deep(uv); return vec3((uv * 2.0 - 1.0 + uOff) * uTan * z, -z); }
         void main(){
           ivec2 cell = ivec2(gl_FragCoord.xy) & 3; int m = cell.x ^ cell.y; float jit = (float(((m & 1) << 3) | ((cell.y & 1) << 2) | (m & 2) | (cell.y >> 1)) + 0.5) / 16.0;   // evened out again by the 4 x 4 blur
-          vec2 px = 1.0 / vec2(textureSize(tDepth, 0)); vec3 p = seat(vUv);
-          vec3 r = seat(vUv + vec2(px.x, 0.0)) - p, l = p - seat(vUv - vec2(px.x, 0.0)), u = seat(vUv + vec2(0.0, px.y)) - p, d = p - seat(vUv - vec2(0.0, px.y));
+          vec2 px = 1.0 / vec2(textureSize(tDepth, 0)), here = vUv + px * 0.25; vec3 p = seat(here);
+          vec3 r = seat(here + vec2(px.x, 0.0)) - p, l = p - seat(here - vec2(px.x, 0.0)), u = seat(here + vec2(0.0, px.y)) - p, d = p - seat(here - vec2(0.0, px.y));
           vec3 n = cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d); n /= max(length(n), 1e-9);
           float shut = 0.0, reach = 0.085; vec2 ring = reach / (-p.z * uTan) * 0.5;
           for (int i = 0; i < 12; i++){
