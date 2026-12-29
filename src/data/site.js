@@ -309,8 +309,8 @@ export const elsewhere = {
     },
     {
       title: 'Resume',
-      meta: 'PDF · one page',
-      text: 'Experience, stack and selected launches on one page.',
+      meta: 'PDF · two pages',
+      text: 'Experience, skills and selected projects.',
       href: '/resume.pdf',
       mark: 'CV',
       color: '#4f7d5c',
