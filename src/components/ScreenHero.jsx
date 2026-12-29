@@ -5,6 +5,7 @@ const TABS = [
   ['Currently', '#cooking'],
   ['Recently made', '#projects'],
   ['Other works', '#elsewhere'],
+  ['Find me', '#find-me'],
   ['About', '#about'],
 ]
 

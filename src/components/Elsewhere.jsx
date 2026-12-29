@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, m as motion } from 'framer-motion'
 import { elsewhere } from '../data/site'
 
-const LINK = 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'
-
 // Copies the email, then confirms with a drawn tick and "Copied" for 2s.
 // If the clipboard is blocked, it opens the mail app instead.
 function CopyEmail({ email }) {
@@ -68,41 +66,28 @@ function CopyEmail({ email }) {
   )
 }
 
-// "Other work": where else to find me, two cards to a row.
+// "Find me": where else I am, four small cards.
 export default function Elsewhere() {
   return (
     <section className="base-section elsewhere">
-      <span className="anchor" id="elsewhere" />
+      <span className="anchor" id="find-me" />
       <h2 className="base-heading">
         {elsewhere.heading} <span aria-hidden="true">{elsewhere.glyph}</span>
       </h2>
 
       <ul className="elsewhere__grid">
-        {elsewhere.items.map((item, i) => (
-          <motion.li
-            key={item.title}
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.4, delay: (i % 2) * 0.06 }}
-          >
+        {elsewhere.items.map((item) => (
+          <li key={item.title}>
             <a className="elsewhere__card" href={item.href} target="_blank" rel="noreferrer">
-              <span className="elsewhere__thumb" aria-hidden="true">
-                <span className="elsewhere__mark" style={{ background: item.color }}>
-                  {item.mark}
-                </span>
+              <span className="elsewhere__mark" style={{ background: item.color }} aria-hidden="true">
+                {item.mark}
               </span>
               <span className="elsewhere__body">
                 <b>{item.title}</b>
-                <small>{item.meta}</small>
-                <span className="elsewhere__rule" aria-hidden="true" />
-                <span className="elsewhere__text">{item.text}</span>
-                <svg className="elsewhere__link" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d={LINK} />
-                </svg>
+                <small>{item.text}</small>
               </span>
             </a>
-          </motion.li>
+          </li>
         ))}
       </ul>
 

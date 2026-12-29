@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { AnimatePresence, m as motion, useMotionValue, useSpring } from 'framer-motion'
-import { projects } from '../data/site'
 
-const siteUrl = (project) => `${import.meta.env.BASE_URL}${project.liveUrl}`
+// The sample sites are part of this one. Anything else has its own domain and opens in a new tab: it may refuse to load inside the room's computer.
+const isExternal = (project) => project.liveUrl.startsWith('https://')
+const siteUrl = (project) => (isExternal(project) ? project.liveUrl : `${import.meta.env.BASE_URL}${project.liveUrl}`)
 const preview = (project, device) => `${import.meta.env.BASE_URL}previews/${project.slug}-${device}.webp`
 
 // Each piece of the collage: where it lands and how far it turns.
@@ -27,7 +28,7 @@ function Collage({ project }) {
           <i />
           <i />
           <i />
-          <span>/{project.liveUrl}</span>
+          <span>{isExternal(project) ? new URL(project.liveUrl).host : `/${project.liveUrl}`}</span>
         </div>
         <img src={preview(project, 'desktop')} alt="" width="1200" height="800" decoding="async" />
       </motion.div>
@@ -51,9 +52,9 @@ function Collage({ project }) {
   )
 }
 
-// A plain list of the five sites. Hovering a row fans out a collage of that
-// site beside the list; clicking a row goes straight to the live site.
-export default function Projects() {
+// A plain list of sites, used for "Recently made" and "Other works". Hovering a row fans out a
+// collage of that site beside the list; clicking a row goes straight to the live site.
+export default function Projects({ id, projects }) {
   const [peekSlug, setPeekSlug] = useState(null)
   const peek = projects.items.find((p) => p.slug === peekSlug) ?? null
   // A ring that glides to whichever row is being looked at.
@@ -75,7 +76,7 @@ export default function Projects() {
 
   return (
     <section className="base-section made">
-      <span className="anchor" id="projects" />
+      <span className="anchor" id={id} />
 
       <div className="made__grid" onMouseMove={drift}>
         <div className="made__list">
@@ -95,6 +96,7 @@ export default function Projects() {
                 <a
                   className={`made__row${peekSlug === project.slug ? ' is-peeking' : ''}`}
                   href={siteUrl(project)}
+                  {...(isExternal(project) && { target: '_blank', rel: 'noreferrer' })}
                   onMouseEnter={(e) => look(e, project.slug)}
                   onFocus={(e) => look(e, project.slug)}
                   onClick={(e) => {
@@ -128,7 +130,7 @@ export default function Projects() {
             ))}
           </ul>
 
-          <p className="made__note">{projects.note}</p>
+          {projects.note && <p className="made__note">{projects.note}</p>}
         </div>
 
         <motion.div className="made__stage" aria-hidden="true" style={{ x: driftX, y: driftY }}>

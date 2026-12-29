@@ -143,9 +143,40 @@ export const expertise = {
 // build — its entry is work/<slug>/index.html and its source src/sites/<slug>/ —
 // so `liveUrl` is a path inside the portfolio rather than an external link.
 // Card art lives in public/previews/<slug>-desktop.webp and -phone.webp.
+// What I am building now. These live on their own domains, so they open in a new tab.
 export const projects = {
   heading: 'Recently made',
   glyph: '▶',
+  hint: 'Hover a project to peek inside. Click to open it.',
+  visitCta: 'Open in a new tab',
+  items: [
+    {
+      slug: 'aomado',
+      short: 'AI system for any business',
+      industry: 'AI automation',
+      title: 'Aomado',
+      accent: '#f0452b',
+      stage: '#0b45d9',
+      liveUrl: 'https://aomado.live/',
+      build: ['Voice agent', 'Node.js', 'Four languages'],
+    },
+    {
+      slug: 'orielway',
+      short: 'Opportunities for students',
+      industry: 'Student platform',
+      title: 'Orielway',
+      accent: '#ffffff',
+      stage: '#11131b',
+      liveUrl: 'https://orielway.vercel.app/',
+      build: ['Next.js', 'TypeScript', 'Supabase'],
+    },
+  ],
+}
+
+// The five sample sites.
+export const otherWorks = {
+  heading: 'Other works',
+  glyph: '⁕',
   hint: 'Hover a project to peek inside. Click to try it live.',
   intro:
     'Five concept sites for five kinds of business, each designed and built from an empty file. None of them is a mock-up: open one and book the table, reserve the room, plan the trip.',
@@ -277,44 +308,16 @@ export const projects = {
   ],
 }
 
-// "Other work": where else to find me. Cards after the projects.
+// Where else to find me: small cards after the projects.
 export const elsewhere = {
-  heading: 'Other works',
-  glyph: '⁕',
+  heading: 'Find me',
+  glyph: '↗',
   email: 'mailmeontejaswi@gmail.com',
   items: [
-    {
-      title: 'LinkedIn',
-      meta: 'Career · case notes',
-      text: 'Where the longer write-ups live: what shipped, how long it took, and what I learned.',
-      href: 'https://www.linkedin.com/in/tejaswi-dubey-b4a992227/',
-      mark: 'in',
-      color: '#0a66c2',
-    },
-    {
-      title: 'X (Twitter)',
-      meta: 'Building in public',
-      text: 'Work in progress, small experiments and the occasional thread on AI products.',
-      href: 'https://x.com/TejaswiDubey01',
-      mark: '𝕏',
-      color: '#111111',
-    },
-    {
-      title: 'Book a call',
-      meta: 'Calendly · 30 min',
-      text: 'Have an idea that needs to exist in three weeks? Grab a slot and bring the napkin sketch.',
-      href: 'https://calendly.com/mailmeontejaswi/30min',
-      mark: '☎',
-      color: '#ff6a3d',
-    },
-    {
-      title: 'Resume',
-      meta: 'PDF · two pages',
-      text: 'Experience, skills and selected projects.',
-      href: '/resume.pdf',
-      mark: 'CV',
-      color: '#4f7d5c',
-    },
+    { title: 'LinkedIn', text: 'Career updates', href: 'https://www.linkedin.com/in/tejaswi-dubey-b4a992227/', mark: 'in', color: '#0a66c2' },
+    { title: 'X (Twitter)', text: 'Building in public', href: 'https://x.com/TejaswiDubey01', mark: '𝕏', color: '#111111' },
+    { title: 'Book a call', text: '30 minutes', href: 'https://calendly.com/mailmeontejaswi/30min', mark: '☎', color: '#ff6a3d' },
+    { title: 'Resume', text: 'PDF, two pages', href: '/resume.pdf', mark: 'CV', color: '#4f7d5c' },
   ],
 }
 
