@@ -90,7 +90,7 @@ export const experience = {
     {
       role: 'AI & Full-Stack Software Engineer',
       company: 'iCodejr Academy',
-      period: '2026 - Present',
+      period: 'Jul 2024 - Present',
       description:
         'Shipping a 23-agent Claude marketing system on Google Cloud, iCodejr Studio with on-device AI classrooms, ESP32 robotics with an in-browser WebAssembly C++ toolchain, and core operations.',
       shape: 'yellowCube',
