@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "stills": "node scripts/stills.mjs"
+    "stills": "node scripts/stills.mjs",
+    "check": "vite build --logLevel error && node scripts/check.mjs"
   },
   "dependencies": {
     "framer-motion": "^12.42.2",

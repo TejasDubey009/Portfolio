@@ -1,26 +1,13 @@
 // npm run stills: retakes the pictures shown while the room loads (public/room/still-*.webp, and small/ for phones) and the
 // one shown when the site is shared (public/share.jpg). Run it after changing a poster or anything else in the room.
 // They show the room at its very first moment: the computer off, and the clock dark because its time cannot be known.
-import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { writeFileSync } from 'node:fs'
 import { createServer } from 'vite'
+import { openChrome, wait } from './chrome.mjs'
 
-const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const wait = (ms) => new Promise((go) => setTimeout(go, ms)), home = mkdtempSync(join(tmpdir(), 'stills-'))
 const site = await (await createServer({ server: { port: 5199, strictPort: false }, logLevel: 'error' })).listen()
-const chrome = spawn(CHROME, ['--headless=new', '--use-angle=metal', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--no-first-run', '--mute-audio', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+const { send, run, close } = await openChrome()
 try {
-  const at = await new Promise((ok, no) => { let said = ''; chrome.on('error', no); chrome.stderr.on('data', (d) => { said += d; const m = said.match(/ws:\/\/([^/]+)/); if (m) ok(m[1]) }) })
-  const page = (await (await fetch(`http://${at}/json`)).json()).find((t) => t.type === 'page'), ws = new WebSocket(page.webSocketDebuggerUrl)
-  await new Promise((go) => (ws.onopen = go))
-  let id = 0; const open = new Map()
-  ws.onmessage = (e) => { const m = JSON.parse(e.data); open.get(m.id)?.(m.result); open.delete(m.id) }
-  const send = (method, params = {}) => new Promise((go) => { open.set(++id, go); ws.send(JSON.stringify({ id, method, params })) })
-  const run = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true })).result?.value
-  await send('Page.enable')
-
   async function take(file, query, [width, height, deviceScaleFactor], { phone = false, quality = 62, dark = true } = {}) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor, mobile: phone, screenWidth: width, screenHeight: height })
     await send('Emulation.setTouchEmulationEnabled', { enabled: phone, maxTouchPoints: 5 })
@@ -40,6 +27,6 @@ try {
   }
   await take('share.jpg', 'time=day', [1200, 630, 1], { quality: 86, dark: false })
 } finally {
-  chrome.kill(); await site.close(); await wait(300); rmSync(home, { recursive: true, force: true })
+  await close(); await site.close()
 }
 process.exit()

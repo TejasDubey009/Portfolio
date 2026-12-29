@@ -51,12 +51,14 @@ function firstStep() {   // graphics built into the processor start lower: bette
 }
 let step = Math.min(LAST, Math.max(kept('step'), firstStep())), detail = STEPS[step][0];
 const pickDpr = () => STEPS[step][1] * (SHOT ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 2, Math.max(0.75, Math.sqrt(2.92e6 / (innerWidth * innerHeight)))));
-// No 3D here, or it has given up three times on this visit: the picture of the room stays, and it opens the portfolio.
-if (kept('lost') > 2 || !document.createElement('canvas').getContext('webgl2')) {
-  document.getElementById('loadbar').classList.add('gone'); document.getElementById('zoom').style.display = 'none';
+// No 3D here, it has given up three times on this visit, or a file did not arrive: the picture of the room stays, and it opens the portfolio.
+function pictureOnly(why) {
+  if (why) console.error('The room could not be loaded.', why);
+  document.getElementById('loadbar').classList.add('gone'); document.getElementById('zoom').style.display = 'none'; document.getElementById('objects').hidden = true;
   const still = document.getElementById('poster'); still.style.cursor = 'pointer'; still.onclick = document.getElementById('skip').onclick;
-  await new Promise(() => {});   // nothing below this line runs
+  return new Promise(() => {});   // nothing after an await of this runs
 }
+if (kept('lost') > 2 || !document.createElement('canvas').getContext('webgl2')) await pictureOnly();
 let DPR = pickDpr();
 const MAX_FOV = 61;                                   // the seat render covers 72°: what is left over on each side is there to be turned towards
 const B = (a) => new THREE.Vector3(a[0], a[2], -a[1]); // Blender (x, y, z-up) -> three (x, y-up, z)
@@ -175,7 +177,7 @@ const files = Promise.all([
   loadTex('/room/small/lower.webp' + V).then((t) => { t.colorSpace = THREE.NoColorSpace; return t; }),   // the full one follows
 ]);
 files.catch(() => {});   // it is waited for at the end, where a failure is reported
-const meta = await fetch('/room/room.json' + V).then((r) => r.json()); prog.meta = 1; showP();
+const meta = await fetch('/room/room.json' + V).then((r) => r.json()).catch(pictureOnly); prog.meta = 1; showP();
 // What the first look does without: the light in full detail, and the moon (the curtains start closed).
 const extras = () => Promise.all([
   !PHONE && loadTex('/room/lower.webp' + V).then((t) => { const { value } = roomMat.uniforms.tLower; value.dispose(); value.image = t.image; value.needsUpdate = true; kick(); }),
@@ -568,20 +570,19 @@ addHot('curtain', boxOf([[1.5, 0.66, 0.74], [1.9, 0.775, 2.36]]));
 hotBoxes.sort((p, q) => p.vol - q.vol);
 // The room is one mesh of 160,000 triangles, too many to test each time the pointer moves. For picking it is cut into
 // short runs, each with its own bounds, so a ray only looks inside the few it passes through.
-const runs = pickables.filter((o) => o.material === roomMat).flatMap((o) => {
+function inRuns(o) {
   const p = o.geometry.attributes.position, size = 3 * 600, out = [];
   for (let i = 0; i < p.count; i += size) {
     const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.BufferAttribute(p.array.subarray(i * 3, Math.min(p.count, i + size) * 3), 3));
     g2.computeBoundingSphere(); const m = new THREE.Mesh(g2, roomMat); m.matrixWorld.copy(o.matrixWorld); out.push(m);
   }
   return out;
-});
-const pickFrom = [...pickables.filter((o) => o.material !== roomMat), ...runs];
+}
 const mouse = new THREE.Vector2(0, 0), ray = new THREE.Raycaster();
 function pick(cx, cy) {
   if (papers.reading) return null;
   ray.setFromCamera(new THREE.Vector2(cx / innerWidth * 2 - 1, -(cy / innerHeight * 2 - 1)), camera);
-  const hit = ray.intersectObjects(pickFrom, false)[0], reach = hit ? hit.distance + 0.03 : Infinity;
+  const hit = ray.intersectObjects(pickables, false)[0], reach = hit ? hit.distance + 0.03 : Infinity;
   const p = new THREE.Vector3(), prop = props.targets.find((o) => ray.ray.intersectBox(o.box, p) && p.distanceTo(ray.ray.origin) < reach && (!o.exact || ray.intersectObject(o.o, true)[0]?.distance < reach));   // exact: its box is mostly air
   if (prop) return prop.k;
   if (!hit) return null;
@@ -876,8 +877,6 @@ addEventListener('pointermove', (e) => {
   document.body.style.cursor = 'grabbing'; kick();
 });
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (pull && e.pointerId === pull.id) drop(); });
-document.getElementById('skip').onclick = null;   // the page's own, for while the room was loading
-document.getElementById('skip').addEventListener('click', (e) => { e.stopPropagation(); enter(true); });
 document.getElementById('back').addEventListener('click', (e) => { e.stopPropagation(); leave(); });
 document.getElementById('full').addEventListener('click', (e) => { e.stopPropagation(); location.href = iframe.contentWindow.location.href; });
 let lastInput = performance.now();
@@ -1004,10 +1003,10 @@ function unpack([gltf, texA, texLower]) {
     if (!o.isMesh) return;
     if (/screen/i.test(o.name) || /screen/i.test(o.parent?.name || '')) { o.visible = false; return; }   // the old monitor's glass
     else { o.material = roomMat; asSaved = { attributes: o.geometry.attributes, index: o.geometry.index.clone() }; o.geometry = tidy(o.geometry); }
-    pickables.push(o);
   });
   scene.add(gltf.scene);
   scene.updateMatrixWorld(true);
+  gltf.scene.traverse((o) => { if (o.material === roomMat) pickables.push(...inRuns(o)); });   // only now is there a room to click on
   fur = createFur(scene, asSaved, projA.cam.position, furMat, PHONE ? 16000 : detail < 2 ? 40000 : 90000);
   atLast(() => {
     const only = (things, draw) => { const rest = scene.children.filter((o) => o.visible && !o.isLight && !things.includes(o)); for (const o of rest) o.visible = false; draw(); for (const o of rest) o.visible = true; };
@@ -1016,9 +1015,12 @@ function unpack([gltf, texA, texLower]) {
   });
 }
 soon(renderer, scene, { alone: true });   // it has lights of its own
-unpack(await files);
-soon(renderer, scene, { alone: true });
-await allReady(renderer);
+try {
+  unpack(await files);
+  soon(renderer, scene, { alone: true });
+  await allReady(renderer);
+} catch (e) { if (zoom || entering) location.assign('/screen/'); await pictureOnly(e); }
+$('skip').onclick = (e) => { e.stopPropagation(); enter(true); };   // not before: until here the page's own goes straight to the portfolio
 running = false; kick();
 new Promise((ok) => { const see = () => (finer ? ok(finer) : setTimeout(see, 50)); see(); }).then(() => Promise.all([wall.ready, papers.ready])).then(() => { window.__ready = true; });   // for the script that takes the loading picture
 showEggs();
